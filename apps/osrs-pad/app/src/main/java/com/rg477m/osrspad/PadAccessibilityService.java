@@ -189,6 +189,15 @@ public class PadAccessibilityService extends AccessibilityService {
                 }
                 return true;
             case KeyEvent.KEYCODE_BUTTON_B:
+                // B backs out in the Infinity games, as on their console versions
+                if (first) {
+                    if (infinity) {
+                        performGlobalAction(GLOBAL_ACTION_BACK);
+                    } else {
+                        press(LONG_PRESS_MS);
+                    }
+                }
+                return true;
             case KeyEvent.KEYCODE_BUTTON_THUMBL:
                 if (first) {
                     press(LONG_PRESS_MS);
@@ -213,7 +222,11 @@ public class PadAccessibilityService extends AccessibilityService {
                 return true;
             case KeyEvent.KEYCODE_BUTTON_Y:
                 if (first) {
-                    performGlobalAction(GLOBAL_ACTION_BACK);
+                    if (infinity) {
+                        press(LONG_PRESS_MS);
+                    } else {
+                        performGlobalAction(GLOBAL_ACTION_BACK);
+                    }
                 }
                 return true;
             case KeyEvent.KEYCODE_BUTTON_SELECT:

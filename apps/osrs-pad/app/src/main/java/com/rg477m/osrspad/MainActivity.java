@@ -31,10 +31,10 @@ public class MainActivity extends Activity {
                 + "Left stick  -  move the cursor, faster the longer you hold\n"
                 + "Right stick or d-pad  -  scroll the map\n"
                 + "A or R3 (right stick click)  -  tap: select, move, attack, talk\n"
-                + "B or L3 (left stick click)  -  long-press at the cursor\n"
+                + "B  -  back\n"
+                + "Y or L3 (left stick click)  -  long-press at the cursor\n"
                 + "L1 / R1  -  zoom out / in\n"
                 + "X  -  cursor back to the middle of the screen\n"
-                + "Y  -  back\n"
                 + "Select  -  keyboard: point the cursor at a text box first; Select again when done\n"
                 + "Start  -  show these controls\n\n"
                 + "Touch still works as normal.";
