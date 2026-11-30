@@ -45,6 +45,8 @@ jobs:
           find "$out" -name .keep -delete
           python3 daijishou/wallpapers.py dj/themes/platform_wallpapers_packs/EpicArtBookNoir \
             "$out/Daijishou wallpapers/EpicArtBookNoir" "$out/Daijishou platforms"
+          python3 -c 'import PIL' 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow
+          python3 daijishou/infinity_wallpapers.py "$out/Daijishou wallpapers/EpicArtBookNoir"
           cp daijishou/README.txt "$out/"
           # the Morrowind scripts must at least parse
           pwsh -NoProfile -Command '
