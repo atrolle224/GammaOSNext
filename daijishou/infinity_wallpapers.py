@@ -6,7 +6,8 @@ usage: infinity_wallpapers.py <pack out dir>
 Adds bgee477m.png, bg2ee477m.png, iwdee477m.png and pstee477m.png to the cut-down pack that
 wallpapers.py wrote, and lists them in its index.json. The scenes are original: dusk over a
 walled harbour town, a night castle, frozen peaks under an aurora, and a rust-red sky of
-spires and gateways, each beside a dark panel with an emblem, split by a diagonal line.
+spires and gateways, each beside a dark panel with an emblem and the game's name, split by
+a diagonal line.
 """
 import json
 import math
@@ -14,7 +15,7 @@ import os
 import random
 import sys
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, H = 1900, 900
 # the diagonal between the dark panel and the scene, top to bottom
@@ -170,8 +171,31 @@ def gateways(img, rng):
     d.rectangle((0, 760, W, H), fill=(22, 10, 10))
 
 
-def panel(img, rng, emblem, accent):
-    """The dark left side: a faint engraved pattern, the emblem, and the light diagonal edge."""
+def font(size, bold=True):
+    """DejaVu Serif where the system has it, Pillow's own font otherwise."""
+    name = "DejaVuSerif-Bold.ttf" if bold else "DejaVuSerif.ttf"
+    for d in ("/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/dejavu"):
+        if os.path.exists(os.path.join(d, name)):
+            return ImageFont.truetype(os.path.join(d, name), size)
+    return ImageFont.load_default(size)
+
+
+def title(dd, lines, subtitle, accent):
+    """The game's name in plain serif capitals under the emblem, shrunk to fit the panel."""
+    left, y, width = 110, 560, 620
+    size = 92
+    while size > 44 and max(dd.textlength(t, font=font(size)) for t in lines) > width:
+        size -= 4
+    for t in lines:
+        dd.text((left + 4, y + 4), t, font=font(size), fill=(0, 0, 0, 160))
+        dd.text((left, y), t, font=font(size), fill=(240, 236, 228, 255))
+        y += int(size * 1.08)
+    dd.line((left, y + 14, left + 220, y + 14), fill=accent + (255,), width=4)
+    dd.text((left, y + 30), subtitle, font=font(38, False), fill=accent + (255,))
+
+
+def panel(img, rng, emblem, accent, lines):
+    """The dark left side: a faint engraved pattern, the emblem and the name, and the light diagonal edge."""
     dark = Image.new("RGB", (W, H), (26, 26, 28))
     dd = ImageDraw.Draw(dark, "RGBA")
     for _ in range(90):
@@ -179,7 +203,11 @@ def panel(img, rng, emblem, accent):
         s = rng.randrange(20, 70)
         dd.rectangle((x, y, x + s, y + s * rng.choice((1, 2))), outline=(255, 255, 255, 10), width=2)
         dd.line((x + s, y + s / 2, x + s + rng.randrange(30, 120), y + s / 2), fill=(255, 255, 255, 9), width=2)
-    emblem(dd, 420, 450, accent)
+    mark = Image.new("RGBA", (500, 500))
+    emblem(ImageDraw.Draw(mark), 250, 250, accent)
+    mark = mark.resize((340, 340), Image.LANCZOS)
+    dark.paste(mark, (110, 160), mark)
+    title(dd, lines, "Enhanced Edition", accent)
     mask = Image.new("L", (W, H), 0)
     ImageDraw.Draw(mask).polygon([(0, 0), (TOP_X, 0), (BOTTOM_X, H), (0, H)], fill=255)
     fade = mask.filter(ImageFilter.GaussianBlur(60))
@@ -229,10 +257,10 @@ def gate(d, cx, cy, accent):
 
 
 GAMES = [
-    ("bgee477m", 1, [(40, 30, 70), (170, 80, 90), (255, 170, 110), (255, 210, 150)], harbour, sword, (214, 160, 60)),
-    ("bg2ee477m", 2, [(14, 8, 30), (54, 30, 70), (120, 50, 70), (60, 24, 40)], castle, tower, (200, 60, 60)),
-    ("iwdee477m", 3, [(6, 14, 40), (20, 50, 90), (70, 120, 170), (170, 200, 230)], peaks, snowflake, (110, 200, 255)),
-    ("pstee477m", 4, [(40, 12, 10), (120, 44, 26), (200, 110, 60), (90, 36, 24)], gateways, gate, (110, 230, 180)),
+    ("bgee477m", ["BALDUR'S GATE"], 1, [(40, 30, 70), (170, 80, 90), (255, 170, 110), (255, 210, 150)], harbour, sword, (214, 160, 60)),
+    ("bg2ee477m", ["BALDUR'S GATE II"], 2, [(14, 8, 30), (54, 30, 70), (120, 50, 70), (60, 24, 40)], castle, tower, (200, 60, 60)),
+    ("iwdee477m", ["ICEWIND DALE"], 3, [(6, 14, 40), (20, 50, 90), (70, 120, 170), (170, 200, 230)], peaks, snowflake, (110, 200, 255)),
+    ("pstee477m", ["PLANESCAPE:", "TORMENT"], 4, [(40, 12, 10), (120, 44, 26), (200, 110, 60), (90, 36, 24)], gateways, gate, (110, 230, 180)),
 ]
 
 
@@ -241,11 +269,11 @@ def main():
     index_path = os.path.join(out, "index.json")
     index = json.load(open(index_path, encoding="utf-8"))
     names = {w["filename"] for w in index["wallpaperList"]}
-    for uid, seed, colors, scene, emblem, accent in GAMES:
+    for uid, lines, seed, colors, scene, emblem, accent in GAMES:
         rng = random.Random(seed)
         img = sky(colors)
         scene(img, rng)
-        img = panel(img, rng, emblem, accent)
+        img = panel(img, rng, emblem, accent, lines)
         name = uid + ".png"
         img.save(os.path.join(out, name), optimize=True)
         if name not in names:
