@@ -31,6 +31,26 @@
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <activity-alias
+            android:name=".PlayBg1"
+            android:exported="true"
+            android:targetActivity=".PlayActivity" />
+
+        <activity-alias
+            android:name=".PlayBg2"
+            android:exported="true"
+            android:targetActivity=".PlayActivity" />
+
+        <activity-alias
+            android:name=".PlayIwd"
+            android:exported="true"
+            android:targetActivity=".PlayActivity" />
+
+        <activity-alias
+            android:name=".PlayPst"
+            android:exported="true"
+            android:targetActivity=".PlayActivity" />
+
         <service
             android:name=".PadAccessibilityService"
             android:exported="true"

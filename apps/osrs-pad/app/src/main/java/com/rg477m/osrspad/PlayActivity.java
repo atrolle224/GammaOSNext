@@ -10,8 +10,8 @@ import android.widget.Toast;
 import java.util.Locale;
 
 /**
- * Daijishou's Play button: open Old School RuneScape, or with the extra rg477m.game (bg1, bg2, iwd,
- * pst) one of Beamdog's games, or the setup if the service is off.
+ * Daijishou's Play button: open Old School RuneScape, or through the PlayBg1, PlayBg2, PlayIwd and
+ * PlayPst entries one of Beamdog's games, or the setup if the service is off.
  */
 public class PlayActivity extends Activity {
     static final String OSRS = "com.jagex.oldscape.android";
@@ -26,7 +26,7 @@ public class PlayActivity extends Activity {
             finish();
             return;
         }
-        String which = getIntent().getStringExtra(EXTRA_GAME);
+        String which = game(getIntent());
         String title = which == null ? "Old School RuneScape" : beamdogTitle(which);
         String pkg = which == null ? OSRS : beamdogPackage(which);
         Intent game = pkg == null ? null : getPackageManager().getLaunchIntentForPackage(pkg);
@@ -37,6 +37,16 @@ public class PlayActivity extends Activity {
             Toast.makeText(this, "Install " + title + " from the Play Store first", Toast.LENGTH_LONG).show();
         }
         finish();
+    }
+
+    /** The Beamdog game a card asks for: its own entry (PlayBg1, PlayPst...), or the extra; null for OSRS. */
+    private static String game(Intent intent) {
+        String entry = intent.getComponent() == null ? "" : intent.getComponent().getClassName();
+        if (entry.endsWith(".PlayBg1")) return "bg1";
+        if (entry.endsWith(".PlayBg2")) return "bg2";
+        if (entry.endsWith(".PlayIwd")) return "iwd";
+        if (entry.endsWith(".PlayPst")) return "pst";
+        return intent.getStringExtra(EXTRA_GAME);
     }
 
     private static String beamdogTitle(String which) {
