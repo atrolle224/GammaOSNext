@@ -53,6 +53,8 @@ public class PadAccessibilityService extends AccessibilityService {
     private float density;
 
     private boolean active;
+    // Beamdog's Infinity Engine games: the stick is the mouse and the map scrolls, nobody walks
+    private boolean infinity;
     private float curX, curY;
     private ImageView cursor;
     private WindowManager.LayoutParams cursorParams;
@@ -110,7 +112,12 @@ public class PadAccessibilityService extends AccessibilityService {
         if (ignoredPackages.contains(pkg)) {
             return;
         }
-        setActive(pkg.equals(PlayActivity.OSRS));
+        boolean beamdog = pkg.startsWith("com.beamdog.");
+        if (beamdog != infinity && active) {
+            setActive(false);
+        }
+        infinity = beamdog;
+        setActive(beamdog || pkg.equals(PlayActivity.OSRS));
     }
 
     private void setActive(boolean on) {
@@ -119,12 +126,12 @@ public class PadAccessibilityService extends AccessibilityService {
         }
         active = on;
         if (on) {
-            if (prefs.getBoolean(MainActivity.KEY_CRT, true)) {
+            if (!infinity && prefs.getBoolean(MainActivity.KEY_CRT, true)) {
                 showCrt();
             }
             showCursor();
             setCapture(prefs.getBoolean(MainActivity.KEY_CAPTURE, true));
-            showCard(MainActivity.controls(), 9000);
+            showCard(controls(), 9000);
         } else {
             keyX = keyY = 0;
             hatX = hatY = leftX = leftY = rightX = rightY = 0;
@@ -224,7 +231,7 @@ public class PadAccessibilityService extends AccessibilityService {
                 return true;
             case KeyEvent.KEYCODE_BUTTON_START:
                 if (first) {
-                    showCard(MainActivity.controls(), 15000);
+                    showCard(controls(), 15000);
                 }
                 return true;
             default:
@@ -247,13 +254,15 @@ public class PadAccessibilityService extends AccessibilityService {
     }
 
     private void step() {
-        // left stick: walk; right stick: cursor; d-pad: camera
-        float camX = keyX != 0 ? keyX : hatX;
-        float camY = keyY != 0 ? keyY : hatY;
-        float dx = rightX, dy = rightY;
+        // OSRS: left stick walks, right stick is the cursor, d-pad turns the camera.
+        // Infinity games: left stick is the cursor, right stick or d-pad scrolls the map.
+        float camX = keyX != 0 ? keyX : (hatX != 0 || !infinity ? hatX : rightX);
+        float camY = keyY != 0 ? keyY : (hatY != 0 || !infinity ? hatY : rightY);
+        float dx = infinity ? leftX : rightX;
+        float dy = infinity ? leftY : rightY;
         boolean cursorMoves = dx != 0 || dy != 0;
         boolean cameraMoves = camX != 0 || camY != 0;
-        boolean walks = Math.hypot(leftX, leftY) > 0.5;
+        boolean walks = !infinity && Math.hypot(leftX, leftY) > 0.5;
         if (!active || (!cursorMoves && !cameraMoves && !walks)) {
             moving = false;
             return;
@@ -278,6 +287,10 @@ public class PadAccessibilityService extends AccessibilityService {
             placeCursor();
         }
         main.postDelayed(frame, FRAME_MS);
+    }
+
+    private String controls() {
+        return infinity ? MainActivity.infinityControls() : MainActivity.controls();
     }
 
     private static float clamp(float v, float lo, float hi) {

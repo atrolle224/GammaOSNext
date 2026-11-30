@@ -26,6 +26,20 @@ public class MainActivity extends Activity {
     private TextView status;
     private TextView tester;
 
+    static String infinityControls() {
+        return "BALDUR'S GATE / ICEWIND DALE / PLANESCAPE CONTROLS\n\n"
+                + "Left stick  -  move the cursor, faster the longer you hold\n"
+                + "Right stick or d-pad  -  scroll the map\n"
+                + "A or R3 (right stick click)  -  tap: select, move, attack, talk\n"
+                + "B or L3 (left stick click)  -  long-press at the cursor\n"
+                + "L1 / R1  -  zoom out / in\n"
+                + "X  -  cursor back to the middle of the screen\n"
+                + "Y  -  back\n"
+                + "Select  -  keyboard: point the cursor at a text box first; Select again when done\n"
+                + "Start  -  show these controls\n\n"
+                + "Touch still works as normal.";
+    }
+
     static String controls() {
         return "OSRS PAD CONTROLS\n\n"
                 + "Left stick  -  walk a couple of steps that way\n"
@@ -57,8 +71,9 @@ public class MainActivity extends Activity {
         box.addView(title);
 
         TextView about = new TextView(this);
-        about.setText("Plays the official Old School RuneScape app with your controller, no root needed. "
-                + "It only acts while OSRS is open, and every button press is one action.\n\n"
+        about.setText("Plays the official Old School RuneScape app, and Beamdog's Baldur's Gate, Icewind Dale "
+                + "and Planescape: Torment, with your controller, no root needed. "
+                + "It only acts while one of those games is open.\n\n"
                 + "One-time setup:\n"
                 + "1. Tap \"Accessibility settings\" and turn on OSRS Pad.\n"
                 + "2. If Android says it's a restricted setting: tap \"App info\" below, then the ⋮ menu "
@@ -130,7 +145,7 @@ public class MainActivity extends Activity {
         box.addView(tester);
 
         TextView controls = new TextView(this);
-        controls.setText(controls());
+        controls.setText(controls() + "\n\n" + infinityControls());
         controls.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         controls.setPadding(0, pad, 0, 0);
         box.addView(controls);
