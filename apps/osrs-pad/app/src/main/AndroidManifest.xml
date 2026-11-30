@@ -3,6 +3,11 @@
 
     <queries>
         <package android:name="com.jagex.oldscape.android" />
+        <!-- Beamdog's games, found by name: their package names aren't fixed here -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application

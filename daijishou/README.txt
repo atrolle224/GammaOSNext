@@ -6,7 +6,7 @@ Daijishou with every emulator and port wired to the RG477M builds. No root neede
 0. FIRST: THE CONTROLLER MODE
    Pull down the drop-down bar and set the controller mode to Xbox (if it is
    called Swap ABXY, turn the swap off). Everything here expects the Xbox
-   layout: A is the bottom face button. To check, open OSRS Pad 477M and press
+   layout: A is the bottom face button. To check, open OSRS Pad and press
    the bottom face button: its controller test should say BUTTON_A (96).
 
 1. INSTALL THE APPS
@@ -50,7 +50,8 @@ Daijishou with every emulator and port wired to the RG477M builds. No root neede
      profiles in RetroArch/autoconfig.
 
    PORT CARDS (Fallout, Fallout 2, Perfect Dark, Morrowind, Ultima Online,
-   Old School RuneScape, EverQuest Online Adventures): each folder holds one
+   Old School RuneScape, Baldur's Gate 1 and 2, Icewind Dale, Planescape:
+   Torment, EverQuest Online Adventures): each folder holds one
    .port file, which is the "game" Daijishou shows and launches:
      ROMs/fallout        Fallout.port
      ROMs/fallout2       Fallout 2.port
@@ -58,6 +59,10 @@ Daijishou with every emulator and port wired to the RG477M builds. No root neede
      ROMs/morrowind      Morrowind.port
      ROMs/ultimaonline   Ultima Online.port
      ROMs/runescape      Old School RuneScape.port
+     ROMs/baldursgate    Baldur's Gate.port
+     ROMs/baldursgate2   Baldur's Gate II.port
+     ROMs/icewinddale    Icewind Dale.port
+     ROMs/planescape     Planescape Torment.port
      ROMs/eqoa           EverQuest Online Adventures.port
    If a card shows nothing: check its sync path is that folder, then sync the
    platform again (Daijishou only lists files after a sync).
@@ -139,10 +144,16 @@ MORROWIND WITH THE EXPANDED VANILLA MOD LIST
 
 OLD SCHOOL RUNESCAPE WITH THE CONTROLLER (no root needed)
    1. Install Old School RuneScape from the Play Store, and OSRS-Pad-477M.apk.
-   2. Open OSRS Pad 477M > Accessibility settings and turn it on. If Android says
-      it's a restricted setting: OSRS Pad 477M > App info > the ⋮ menu (top right)
+   2. Open OSRS Pad > Accessibility settings and turn it on. If Android says
+      it's a restricted setting: OSRS Pad > App info > the ⋮ menu (top right)
       > Allow restricted settings, then turn it on again.
    3. Start Old School RuneScape from the Ports. Start shows the controls.
+
+BALDUR'S GATE, ICEWIND DALE AND PLANESCAPE: TORMENT WITH THE CONTROLLER
+   Install Beamdog's Android versions from the Play Store and set up OSRS Pad as
+   above. Their port cards open each game through OSRS Pad: the left stick is
+   the cursor, the right stick or d-pad scrolls the map, A taps, B goes back,
+   Y long-presses, L1/R1 zoom. Start shows the controls.
 
 PLAYSTATION
    PlayStation starts RetroArch with SwanStation, the open-source branch of

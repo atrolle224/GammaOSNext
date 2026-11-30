@@ -2,12 +2,20 @@ package com.rg477m.osrspad;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.os.Bundle;
 import android.widget.Toast;
 
-/** Daijishou's Play button: open Old School RuneScape, or the setup if the service is off. */
+import java.util.Locale;
+
+/**
+ * Daijishou's Play button: open Old School RuneScape, or with the extra rg477m.game (bg1, bg2, iwd,
+ * pst) one of Beamdog's games, or the setup if the service is off.
+ */
 public class PlayActivity extends Activity {
     static final String OSRS = "com.jagex.oldscape.android";
+    static final String EXTRA_GAME = "rg477m.game";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -18,13 +26,51 @@ public class PlayActivity extends Activity {
             finish();
             return;
         }
-        Intent game = getPackageManager().getLaunchIntentForPackage(OSRS);
+        String which = getIntent().getStringExtra(EXTRA_GAME);
+        String title = which == null ? "Old School RuneScape" : beamdogTitle(which);
+        String pkg = which == null ? OSRS : beamdogPackage(which);
+        Intent game = pkg == null ? null : getPackageManager().getLaunchIntentForPackage(pkg);
         if (game != null) {
             game.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(game);
         } else {
-            Toast.makeText(this, "Install Old School RuneScape from the Play Store first", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Install " + title + " from the Play Store first", Toast.LENGTH_LONG).show();
         }
         finish();
+    }
+
+    private static String beamdogTitle(String which) {
+        switch (which) {
+            case "bg2": return "Baldur's Gate II: Enhanced Edition";
+            case "iwd": return "Icewind Dale: Enhanced Edition";
+            case "pst": return "Planescape: Torment: Enhanced Edition";
+            default: return "Baldur's Gate: Enhanced Edition";
+        }
+    }
+
+    /** The installed Beamdog app whose name matches, e.g. "Baldur's Gate II" for bg2. */
+    private String beamdogPackage(String which) {
+        PackageManager pm = getPackageManager();
+        Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        for (ResolveInfo app : pm.queryIntentActivities(launcher, 0)) {
+            String pkg = app.activityInfo.packageName;
+            if (!pkg.startsWith("com.beamdog.")) {
+                continue;
+            }
+            String name = (app.loadLabel(pm) + " " + pkg).toLowerCase(Locale.ROOT);
+            boolean second = name.contains(" ii") || name.contains("gate2") || name.contains("gateii")
+                    || name.contains("bg2") || name.contains("bgii");
+            boolean match;
+            switch (which) {
+                case "iwd": match = name.contains("icewind"); break;
+                case "pst": match = name.contains("planescape") || name.contains("torment"); break;
+                case "bg2": match = name.contains("baldur") && second; break;
+                default: match = name.contains("baldur") && !second; break;
+            }
+            if (match) {
+                return pkg;
+            }
+        }
+        return null;
     }
 }
