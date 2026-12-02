@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Daggerfall Unity 477M: controller play on a checkout of Vwing's Android port.
+
+usage: apply.py <checkout>
+"""
+import json
+import os
+import shutil
+import sys
+
+root = sys.argv[1]
+here = os.path.dirname(os.path.abspath(__file__))
+
+
+def edit(rel, old, new, count=1):
+    path = os.path.join(root, rel)
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        s = f.read()
+    if s.count(old) != count:
+        sys.exit(f"{rel}: expected {count} of {old!r}, found {s.count(old)}")
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write(s.replace(old, new))
+
+
+for name in ("Gamepad477M.cs", "ControlsHelp477M.cs", "CrtOverlay477M.cs"):
+    shutil.copy(os.path.join(here, name), os.path.join(root, "Assets/Scripts/Game", name))
+
+# Unity's Input System for the controllers, beside the old input the game reads (already "Both")
+manifest = os.path.join(root, "Packages/manifest.json")
+with open(manifest) as f:
+    m = json.load(f)
+m["dependencies"].setdefault("com.unity.inputsystem", "1.11.2")
+with open(manifest, "w") as f:
+    json.dump(m, f, indent=2)
+    f.write("\n")
+
+# own app beside Daggerfall Unity
+edit("ProjectSettings/ProjectSettings.asset", "  productName: Daggerfall Unity\n", "  productName: Daggerfall Unity 477M\n")
+edit("ProjectSettings/ProjectSettings.asset", "    Android: net.dfworkshop.dfu\n", "    Android: net.dfworkshop.dfu.rg477m\n")
+
+# the on-screen controls hide while the controller is in use, and return on touch
+edit("Assets/Android/Scripts/TouchscreenInputManager.cs",
+     "public static bool IsTouchscreenActive => IsTouchscreenInputEnabled && isMobilePlatform && !_isInDaggerfallGUI;",
+     "public static bool IsTouchscreenActive => IsTouchscreenInputEnabled && isMobilePlatform && !_isInDaggerfallGUI"
+     " && !Gamepad477M.Active;")
+
+# a handheld: landscape either way up, never portrait
+edit("Assets/Plugins/Android/AndroidManifest.xml", 'android:screenOrientation="fullSensor"',
+     'android:screenOrientation="sensorLandscape"')
+
+# 60 fps; the platform default is 30
+edit("Assets/Resources/defaults.ini.txt", "TargetFrameRate=0\n", "TargetFrameRate=60\n")
+print(f"{root}: controller play, net.dfworkshop.dfu.rg477m")

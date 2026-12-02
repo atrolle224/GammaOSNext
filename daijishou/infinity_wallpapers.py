@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Wallpapers for the Infinity Engine port cards, drawn here in the wallpaper pack's layout.
+"""Wallpapers for the Infinity Engine and Daggerfall port cards, drawn here in the wallpaper pack's layout.
 
 usage: infinity_wallpapers.py <pack out dir>
 
-Adds bgee477m.png, bg2ee477m.png, iwdee477m.png and pstee477m.png to the cut-down pack that
+Adds bgee477m.png, bg2ee477m.png, iwdee477m.png, pstee477m.png and daggerfall477m.png to the cut-down pack that
 wallpapers.py wrote, and lists them in its index.json. The scenes are original: dusk over a
-walled harbour town, a night castle, frozen peaks under an aurora, and a rust-red sky of
-spires and gateways, each beside a dark panel with an emblem and the game's name, split by
+walled harbour town, a night castle, frozen peaks under an aurora, a rust-red sky of
+spires and gateways, and a cliff castle in a storm, each beside a dark panel with an emblem and the game's name, split by
 a diagonal line.
 """
 import json
@@ -194,7 +194,7 @@ def title(dd, lines, subtitle, accent):
     dd.text((left, y + 30), subtitle, font=font(38, False), fill=accent + (255,))
 
 
-def panel(img, rng, emblem, accent, lines):
+def panel(img, rng, emblem, accent, lines, subtitle):
     """The dark left side: a faint engraved pattern, the emblem and the name, and the light diagonal edge."""
     dark = Image.new("RGB", (W, H), (26, 26, 28))
     dd = ImageDraw.Draw(dark, "RGBA")
@@ -207,7 +207,7 @@ def panel(img, rng, emblem, accent, lines):
     emblem(ImageDraw.Draw(mark), 250, 250, accent)
     mark = mark.resize((340, 340), Image.LANCZOS)
     dark.paste(mark, (110, 160), mark)
-    title(dd, lines, "Enhanced Edition", accent)
+    title(dd, lines, subtitle, accent)
     mask = Image.new("L", (W, H), 0)
     ImageDraw.Draw(mask).polygon([(0, 0), (TOP_X, 0), (BOTTOM_X, H), (0, H)], fill=255)
     fade = mask.filter(ImageFilter.GaussianBlur(60))
@@ -256,11 +256,51 @@ def gate(d, cx, cy, accent):
     d.polygon([(cx - 130, cy - 150), (cx, cy - 230), (cx + 130, cy - 150)], fill=(214, 214, 224, 255))
 
 
+def storm(img, rng):
+    """A castle on a sea cliff in a storm, with rain and a lightning fork."""
+    d = ImageDraw.Draw(img, "RGBA")
+    for _ in range(9):
+        cx, cy = rng.randrange(700, W), rng.randrange(-60, 260)
+        d.ellipse((cx - 260, cy - 70, cx + 260, cy + 90), fill=(30, 34, 44, 120))
+    x, y = 1420, 0
+    bolt = [(x, y)]
+    while y < 430:
+        x += rng.randrange(-40, 40)
+        y += rng.randrange(30, 60)
+        bolt.append((x, y))
+    d.line(bolt, fill=(220, 230, 255, 230), width=5)
+    d.rectangle((0, 640, W, H), fill=(24, 32, 40))
+    for i in range(12):
+        yy = 650 + i * 20
+        d.line((800, yy, W, yy + rng.randrange(-3, 3)), fill=(150, 170, 190, 40), width=2)
+    c = (14, 16, 20)
+    d.polygon([(980, H), (1040, 560), (1180, 470), (1500, 450), (1640, 520), (1700, H)], fill=c)
+    d.rectangle((1220, 300, 1560, 470), fill=c)
+    for tx, top, w in ((1220, 200, 70), (1380, 140, 90), (1540, 230, 60)):
+        d.rectangle((tx - w / 2, top, tx + w / 2, 470), fill=c)
+        for k in range(-1, 2):
+            d.rectangle((tx + k * w / 3 - 8, top - 22, tx + k * w / 3 + 8, top), fill=c)
+        d.rectangle((tx - 5, top + 50, tx + 5, top + 70), fill=(255, 190, 110, 230))
+    for _ in range(700):
+        rx, ry = rng.randrange(-200, W), rng.randrange(H)
+        d.line((rx, ry, rx + 10, ry + 34), fill=(190, 200, 220, 70), width=1)
+
+
+def crown(d, cx, cy, accent):
+    d.polygon([(cx - 150, cy + 90), (cx - 150, cy - 60), (cx - 75, cy + 10), (cx, cy - 120), (cx + 75, cy + 10),
+               (cx + 150, cy - 60), (cx + 150, cy + 90)], fill=(214, 214, 224, 255))
+    d.rectangle((cx - 150, cy + 100, cx + 150, cy + 140), fill=(214, 214, 224, 255))
+    for k in (-75, 0, 75):
+        d.ellipse((cx + k - 16, cy + 104, cx + k + 16, cy + 136), fill=accent + (255,))
+
+
 GAMES = [
     ("bgee477m", ["BALDUR'S GATE"], 1, [(40, 30, 70), (170, 80, 90), (255, 170, 110), (255, 210, 150)], harbour, sword, (214, 160, 60)),
     ("bg2ee477m", ["BALDUR'S GATE II"], 2, [(14, 8, 30), (54, 30, 70), (120, 50, 70), (60, 24, 40)], castle, tower, (200, 60, 60)),
     ("iwdee477m", ["ICEWIND DALE"], 3, [(6, 14, 40), (20, 50, 90), (70, 120, 170), (170, 200, 230)], peaks, snowflake, (110, 200, 255)),
     ("pstee477m", ["PLANESCAPE:", "TORMENT"], 4, [(40, 12, 10), (120, 44, 26), (200, 110, 60), (90, 36, 24)], gateways, gate, (110, 230, 180)),
+    ("daggerfall477m", ["DAGGERFALL"], 5, [(10, 12, 18), (34, 40, 52), (66, 74, 88), (40, 46, 56)], storm, crown, (180, 140, 255),
+     "Daggerfall Unity"),
 ]
 
 
@@ -269,11 +309,11 @@ def main():
     index_path = os.path.join(out, "index.json")
     index = json.load(open(index_path, encoding="utf-8"))
     names = {w["filename"] for w in index["wallpaperList"]}
-    for uid, lines, seed, colors, scene, emblem, accent in GAMES:
+    for uid, lines, seed, colors, scene, emblem, accent, *subtitle in GAMES:
         rng = random.Random(seed)
         img = sky(colors)
         scene(img, rng)
-        img = panel(img, rng, emblem, accent, lines)
+        img = panel(img, rng, emblem, accent, lines, subtitle[0] if subtitle else "Enhanced Edition")
         name = uid + ".png"
         img.save(os.path.join(out, name), optimize=True)
         if name not in names:

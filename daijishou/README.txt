@@ -51,7 +51,7 @@ Daijishou with every emulator and port wired to the RG477M builds. No root neede
 
    PORT CARDS (Fallout, Fallout 2, Perfect Dark, Morrowind, Ultima Online,
    Old School RuneScape, Baldur's Gate 1 and 2, Icewind Dale, Planescape:
-   Torment, EverQuest Online Adventures): each folder holds one
+   Torment, Daggerfall, EverQuest Online Adventures): each folder holds one
    .port file, which is the "game" Daijishou shows and launches:
      ROMs/fallout        Fallout.port
      ROMs/fallout2       Fallout 2.port
@@ -63,6 +63,7 @@ Daijishou with every emulator and port wired to the RG477M builds. No root neede
      ROMs/baldursgate2   Baldur's Gate II.port
      ROMs/icewinddale    Icewind Dale.port
      ROMs/planescape     Planescape Torment.port
+     ROMs/daggerfall     Daggerfall.port
      ROMs/eqoa           EverQuest Online Adventures.port
    If a card shows nothing: check its sync path is that folder, then sync the
    platform again (Daijishou only lists files after a sync).
@@ -154,6 +155,15 @@ BALDUR'S GATE, ICEWIND DALE AND PLANESCAPE: TORMENT WITH THE CONTROLLER
    above. Their port cards open each game through OSRS Pad: the left stick is
    the cursor, the right stick or d-pad scrolls the map, A taps, B goes back,
    Y long-presses, L1/R1 zoom. Start shows the controls.
+
+DAGGERFALL (DAGGERFALL UNITY 477M)
+   Install APKs/DaggerfallUnity-477M.apk. Daggerfall itself is free from
+   Bethesda: the first start asks for the game files (follow the app's own
+   steps, or import a zip of your DAGGERFALL folder). Both controllers work at
+   once; the controls show at every start (Select + R3 brings them back):
+   left stick moves, right stick looks, R2 attacks, L2 casts, A activates,
+   B jumps, X draws the weapon, Y inventory, Start pauses. Touching the screen
+   brings the on-screen controls back.
 
 PLAYSTATION
    PlayStation starts RetroArch with SwanStation, the open-source branch of
