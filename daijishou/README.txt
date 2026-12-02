@@ -165,6 +165,13 @@ DAGGERFALL (DAGGERFALL UNITY 477M)
    B jumps, X draws the weapon, Y inventory, Start pauses. Touching the screen
    brings the on-screen controls back.
 
+   Mods (Cegmeister's Iliac Overhaul): on the PC run
+     powershell -ExecutionPolicy Bypass -File .\RG477M-Daggerfall-Mods.ps1
+   It downloads the collection with your Nexus key (Android builds where a mod
+   has one) into C:\Daggerfall477M\Daggerfall Unity mods\assets. Start the app
+   once and finish its setup, close it, then copy that assets folder into
+   Internal storage\Android\data\net.dfworkshop.dfu.rg477m\files\DaggerfallUnity.
+
 PLAYSTATION
    PlayStation starts RetroArch with SwanStation, the open-source branch of
    DuckStation's emulator, already set up for the RG477M: 4x resolution (sharp at

@@ -48,15 +48,15 @@ jobs:
           python3 -c 'import PIL' 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow
           python3 daijishou/infinity_wallpapers.py "$out/Daijishou wallpapers/EpicArtBookNoir"
           cp daijishou/README.txt "$out/"
-          # the Morrowind scripts must at least parse
+          # the PC scripts must at least parse
           pwsh -NoProfile -Command '
             $bad = 0
-            foreach ($f in "ports/openmw/RG477M-Morrowind.ps1", "ports/openmw/RG477M-Morrowind-LowRes.ps1") {
+            foreach ($f in "ports/openmw/RG477M-Morrowind.ps1", "ports/openmw/RG477M-Morrowind-LowRes.ps1", "ports/daggerfall/RG477M-Daggerfall-Mods.ps1") {
               $e = $null; $null = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$null, [ref]$e)
               foreach ($x in $e) { Write-Host "::error file=$f,line=$($x.Extent.StartLineNumber)::$($x.Message)"; $bad++ }
             }
             exit $bad'
-          cp ports/openmw/RG477M-Morrowind.ps1 ports/openmw/RG477M-Morrowind-LowRes.ps1 "$out/"
+          cp ports/openmw/RG477M-Morrowind.ps1 ports/openmw/RG477M-Morrowind-LowRes.ps1 ports/daggerfall/RG477M-Daggerfall-Mods.ps1 "$out/"
 
       - name: The 477M builds
         env:

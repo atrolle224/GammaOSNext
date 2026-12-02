@@ -44,6 +44,9 @@ edit("Assets/Android/Scripts/TouchscreenInputManager.cs",
      "public static bool IsTouchscreenActive => IsTouchscreenInputEnabled && isMobilePlatform && !_isInDaggerfallGUI"
      " && !Gamepad477M.Active;")
 
+# Mono, not IL2CPP: most mods ship C# that the game compiles when it starts
+edit("ProjectSettings/ProjectSettings.asset", "  scriptingBackend:\n    Android: 1\n", "  scriptingBackend:\n    Android: 0\n")
+
 # a handheld: landscape either way up, never portrait
 edit("Assets/Plugins/Android/AndroidManifest.xml", 'android:screenOrientation="fullSensor"',
      'android:screenOrientation="sensorLandscape"')
