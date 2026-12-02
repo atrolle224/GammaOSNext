@@ -95,11 +95,16 @@ function Wait-Folder($parent, $name, $expected) {
     return $false
 }
 
-function Wait-File($folder, $name, $size) {
+# the device may report a size other than the file's: wait until it stops changing
+function Wait-File($folder, $name) {
+    $last = -1
     for ($i = 0; $i -lt 360; $i++) {
         Start-Sleep -Seconds 5
         $item = $folder.Items() | Where-Object { $_.Name -eq $name } | Select-Object -First 1
-        if ($item -and $item.Size -ge $size) { return }
+        if ($item) {
+            if ($item.Size -eq $last) { return }
+            $last = $item.Size
+        }
     }
 }
 
@@ -171,7 +176,7 @@ foreach ($name in $Apks) {
     $apk = Join-Path $PSScriptRoot $name
     if (-not (Test-Path $apk)) { Write-Host "  (no $name here)"; continue }
     $download.CopyHere($apk, 16)
-    Wait-File $download $name (Get-Item $apk).Length
+    Wait-File $download $name
     Write-Host "  $name"
 }
 
