@@ -191,9 +191,16 @@ if (-not $files) {
     $files = Child $app "files"
 }
 if (-not $files) { Fail "Couldn't make Android\data\$Package\files on the RG477M." }
-# 16: yes to all; 512: no new folder prompts; 1024: no error UI
-$files.CopyHere($source, 16 + 512 + 1024)
-if (Wait-Folder $files "DaggerfallUnity" $fileCount) {
+$there = Child $files "DaggerfallUnity"
+$copied = $there -and (Count-Files $there) -ge $fileCount
+if ($copied) {
+    Write-Host "Already there."
+} else {
+    # 16: yes to all; 512: no new folder prompts; 1024: no error UI
+    $files.CopyHere($source, 16 + 512 + 1024)
+    $copied = Wait-Folder $files "DaggerfallUnity" $fileCount
+}
+if ($copied) {
     Write-Host ""
     Write-Host "Done. On the RG477M: Files > Download, tap DaggerfallUnity-477M-32bit.apk (or, if Android" -ForegroundColor Green
     Write-Host "says it isn't compatible, DaggerfallUnity-477M.apk), then start Daggerfall Unity 477M." -ForegroundColor Green
