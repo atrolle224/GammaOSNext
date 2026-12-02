@@ -566,6 +566,21 @@ foreach ($entry in $Collection) {
                 $loose++
             }
         }
+        if ($roots.Count -eq 0) {
+            # bare building and dungeon files, and bare quest packs (a folder with a QuestList)
+            $blocks = @(Get-ChildItem $Temp -Recurse -File | Where-Object { $_.Name -match '(?i)\.(RMB|RDB)-.*\.json$' })
+            if ($blocks.Count -gt 0) {
+                New-Item -ItemType Directory -Force (Join-Path $Assets "WorldData") | Out-Null
+                $blocks | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $Assets "WorldData") -Force }
+                $loose++
+            }
+            foreach ($list in Get-ChildItem $Temp -Recurse -File -Filter "QuestList-*.txt") {
+                $dest = Join-Path (Join-Path $Assets "QuestPacks") $list.Directory.Name
+                New-Item -ItemType Directory -Force $dest | Out-Null
+                Copy-Item -Path (Join-Path $list.DirectoryName "*") -Destination $dest -Recurse -Force
+                $loose++
+            }
+        }
         if ($placed -gt 0 -or $loose -gt 0) {
             $added++
             if ($windowsOnly) {
