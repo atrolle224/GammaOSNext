@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Daggerfall Unity 477M: controller play on a checkout of Vwing's Android port.
 
-usage: apply.py <checkout>
+usage: apply.py <checkout> [mono]
+
+mono: the 32-bit Mono build, which compiles mods' C# when the game starts; without it, the
+64-bit IL2CPP build, which runs only mods without scripts.
 """
 import json
 import os
@@ -9,6 +12,7 @@ import shutil
 import sys
 
 root = sys.argv[1]
+mono = sys.argv[2:] == ["mono"]
 here = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -44,8 +48,10 @@ edit("Assets/Android/Scripts/TouchscreenInputManager.cs",
      "public static bool IsTouchscreenActive => IsTouchscreenInputEnabled && isMobilePlatform && !_isInDaggerfallGUI"
      " && !Gamepad477M.Active;")
 
-# Mono, not IL2CPP: most mods ship C# that the game compiles when it starts
-edit("ProjectSettings/ProjectSettings.asset", "  scriptingBackend:\n    Android: 1\n", "  scriptingBackend:\n    Android: 0\n")
+# Mono builds only for 32-bit ARM on Android
+if mono:
+    edit("ProjectSettings/ProjectSettings.asset", "  scriptingBackend:\n    Android: 1\n", "  scriptingBackend:\n    Android: 0\n")
+    edit("ProjectSettings/ProjectSettings.asset", "  AndroidTargetArchitectures: 2\n", "  AndroidTargetArchitectures: 1\n")
 
 # a handheld: landscape either way up, never portrait
 edit("Assets/Plugins/Android/AndroidManifest.xml", 'android:screenOrientation="fullSensor"',
@@ -53,4 +59,4 @@ edit("Assets/Plugins/Android/AndroidManifest.xml", 'android:screenOrientation="f
 
 # 60 fps; the platform default is 30
 edit("Assets/Resources/defaults.ini.txt", "TargetFrameRate=0\n", "TargetFrameRate=60\n")
-print(f"{root}: controller play, net.dfworkshop.dfu.rg477m")
+print(f"{root}: controller play, net.dfworkshop.dfu.rg477m, {'32-bit Mono' if mono else '64-bit IL2CPP'}")

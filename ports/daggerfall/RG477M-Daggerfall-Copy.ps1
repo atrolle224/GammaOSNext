@@ -4,8 +4,8 @@
 #  1. finds Daggerfall in Steam (free there; if it isn't installed, opens Steam's install window
 #     and waits), zips its game files and puts the zip in the RG477M's Download folder, for the
 #     game's first-start setup to import;
-#  2. puts DaggerfallUnity-477M.apk (from this folder, if it is here) in that Download folder too,
-#     to install by tapping it there;
+#  2. puts the app (DaggerfallUnity-477M-32bit.apk and DaggerfallUnity-477M.apk, from this folder)
+#     in that Download folder too, to install by tapping one there;
 #  3. copies the mods laid out by RG477M-Daggerfall-Mods.ps1 into the game's data folder,
 #     Internal storage\Android\data\net.dfworkshop.dfu.rg477m\files\DaggerfallUnity.
 # The game makes that folder the first time it starts: install it, start it once and finish its
@@ -17,7 +17,8 @@
 param(
     [string]$Mods = "C:\Daggerfall477M\Daggerfall Unity mods\assets",
     [string]$GameZip = "C:\Daggerfall477M\Daggerfall game files.zip",
-    [string]$Apk = (Join-Path $PSScriptRoot "DaggerfallUnity-477M.apk")
+    # the 32-bit build runs every mod, if the device still runs 32-bit apps; the 64-bit one always runs
+    [string[]]$Apks = @("DaggerfallUnity-477M-32bit.apk", "DaggerfallUnity-477M.apk")
 )
 
 $ErrorActionPreference = "Stop"
@@ -120,14 +121,16 @@ $download.CopyHere($GameZip, 16)
 Wait-Copied $download (Split-Path $GameZip -Leaf)
 Write-Host "Done: when the game's first-start setup asks for the game files, pick $(Split-Path $GameZip -Leaf) in Download."
 
-if (Test-Path $Apk) {
-    Step "Copying the app to Download"
-    $download.CopyHere($Apk, 16)
-    Wait-Copied $download (Split-Path $Apk -Leaf)
-    Write-Host "Done: on the RG477M, open Files > Download and tap $(Split-Path $Apk -Leaf) to install it."
-} else {
-    Write-Host "(No $Apk here, so no app to copy.)"
+Step "Copying the app to Download"
+foreach ($name in $Apks) {
+    $apk = Join-Path $PSScriptRoot $name
+    if (-not (Test-Path $apk)) { Write-Host "  (no $name here)"; continue }
+    $download.CopyHere($apk, 16)
+    Wait-Copied $download $name
+    Write-Host "  $name"
 }
+Write-Host "On the RG477M, open Files > Download and tap DaggerfallUnity-477M-32bit.apk first: it runs every mod."
+Write-Host "If Android says it isn't compatible with the device, install DaggerfallUnity-477M.apk instead."
 
 Step "Copying the mods"
 if (-not (Test-Path $Mods)) { Fail "No mods at $Mods. Run RG477M-Daggerfall-Mods.ps1 first." }

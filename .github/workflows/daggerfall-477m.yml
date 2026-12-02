@@ -15,6 +15,18 @@ jobs:
   apk:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 64-bit: runs everywhere, mods without scripts only
+          - build: il2cpp
+            apply: ""
+            apk: daggerfall-477m
+          # 32-bit Mono: every mod, on devices that still run 32-bit apps
+          - build: mono
+            apply: mono
+            apk: daggerfall-477m-mods32
     steps:
       - name: Unity secrets
         env:
@@ -39,7 +51,7 @@ jobs:
           ref: 43ca634d08c1b007c65d0146da3b9d974c03fd6d
 
       - name: Controller play
-        run: python3 ports/daggerfall/apply.py dfu
+        run: python3 ports/daggerfall/apply.py dfu ${{ matrix.apply }}
 
       - name: Signing key
         id: key
@@ -48,8 +60,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: dfu/Library
-          key: dfu-library-${{ hashFiles('dfu/Packages/manifest.json', 'dfu/ProjectSettings/ProjectVersion.txt') }}
-          restore-keys: dfu-library-
+          key: dfu-library-${{ matrix.build }}-${{ hashFiles('dfu/Packages/manifest.json', 'dfu/ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: dfu-library-${{ matrix.build }}-
 
       - uses: game-ci/unity-builder@v4
         env:
@@ -71,9 +83,9 @@ jobs:
       - name: APK
         run: |
           mkdir -p out
-          cp build/Android/Android.apk out/daggerfall-477m.apk
+          cp build/Android/Android.apk out/${{ matrix.apk }}.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: daggerfall-477m
-          path: out/daggerfall-477m.apk
+          name: ${{ matrix.apk }}
+          path: out/${{ matrix.apk }}.apk
