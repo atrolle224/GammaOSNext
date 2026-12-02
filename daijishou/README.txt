@@ -157,21 +157,21 @@ BALDUR'S GATE, ICEWIND DALE AND PLANESCAPE: TORMENT WITH THE CONTROLLER
    Y long-presses, L1/R1 zoom. Start shows the controls.
 
 DAGGERFALL (DAGGERFALL UNITY 477M)
-   Install APKs/DaggerfallUnity-477M.apk. Daggerfall itself is free from
-   Bethesda: the first start asks for the game files (follow the app's own
-   steps, or import a zip of your DAGGERFALL folder). Both controllers work at
-   once; the controls show at every start (Select + R3 brings them back):
-   left stick moves, right stick looks, R2 attacks, L2 casts, A activates,
-   B jumps, X draws the weapon, Y inventory, Start pauses. Touching the screen
-   brings the on-screen controls back.
+   Daggerfall itself is free in Steam. On the PC, with the RG477M plugged in on
+   File transfer, run "Daggerfall mods.cmd" (the mods, below), then
+   "Daggerfall copy to 477M.cmd": it puts the game files and the mods in the
+   app's data folder on the RG477M and the APKs in Download. Then on the RG477M
+   tap DaggerfallUnity-477M-32bit.apk in Download (it runs every mod; if Android
+   says it isn't compatible, DaggerfallUnity-477M.apk). The game finds its files
+   by itself. Both controllers work at once; the controls show at every start
+   (Select + R3 brings them back): left stick moves, right stick looks, R2
+   attacks, L2 casts, A activates, B jumps, X draws the weapon, Y inventory,
+   Start pauses. Touching the screen brings the on-screen controls back.
 
-   Mods (Cegmeister's Iliac Overhaul): on the PC run
-     powershell -ExecutionPolicy Bypass -File .\RG477M-Daggerfall-Mods.ps1
-   It downloads the collection with your Nexus key (Android builds where a mod
-   has one; a mod with only a Windows build is converted for Android) into
-   C:\Daggerfall477M\Daggerfall Unity mods\assets. Start the app once and finish
-   its setup, close it, then copy that assets folder into
-   Internal storage\Android\data\net.dfworkshop.dfu.rg477m\files\DaggerfallUnity.
+   Mods (Cegmeister's Iliac Overhaul): "Daggerfall mods.cmd" downloads the
+   collection with your Nexus key (Android builds where a mod has one; a mod
+   with only a Windows build is converted for Android) into
+   C:\Daggerfall477M\Daggerfall Unity mods\assets.
    The app does the collection's setup steps when it first finds its mods:
    Darker Dungeons below Climates & Calories, Iliac Puddle No More below World
    of Daggerfall, Roleplay & Realism's riding and archery off (Free Rein and

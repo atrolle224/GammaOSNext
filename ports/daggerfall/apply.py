@@ -60,6 +60,17 @@ edit(mod_cs, "AddAsset(assetname, request.asset);", "AddAsset(assetname, ModShad
 edit(mod_cs, "asset = AssetBundle.LoadAsset<T>(assetName);", "asset = ModShaders477M.Fix(AssetBundle.LoadAsset<T>(assetName));")
 edit(mod_cs, "la.Obj = AssetBundle.LoadAsset<T>(assetName);", "la.Obj = ModShaders477M.Fix(AssetBundle.LoadAsset<T>(assetName));")
 
+# the app's assets are unpacked on the first start even when the game files and mods were copied
+# into its data folder before
+edit("Assets/Scripts/Paths.cs",
+     "            if (!Directory.Exists(streamingAssetsPath))\n            {\n",
+     "            string unpacked = Path.Combine(streamingAssetsPath, \".unpacked477m\");\n"
+     "            if (!File.Exists(unpacked))\n            {\n")
+edit("Assets/Scripts/Paths.cs",
+     "                    fastZip.ExtractZip(apkPath, dataPath, @\".*;-^(?!assets);-^\\/assets\\/bin\");\n                }\n",
+     "                    fastZip.ExtractZip(apkPath, dataPath, @\".*;-^(?!assets);-^\\/assets\\/bin\");\n                }\n"
+     "                File.WriteAllText(unpacked, \"\");\n")
+
 # Mono builds only for 32-bit ARM on Android
 if mono:
     edit("ProjectSettings/ProjectSettings.asset", "  scriptingBackend:\n    Android: 1\n", "  scriptingBackend:\n    Android: 0\n")

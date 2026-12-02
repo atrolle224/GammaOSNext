@@ -1,31 +1,47 @@
-# RG477M-Daggerfall-Copy.ps1: copies Daggerfall Unity 477M and its mods to the RG477M over USB.
+# RG477M-Daggerfall-Copy.ps1: puts Daggerfall Unity 477M, Daggerfall's game files and the mods on
+# the RG477M over USB, ready to play from the first start.
 #
 # Plug the RG477M into this PC and choose "File transfer" on it. This script then:
 #  1. finds Daggerfall in Steam (free there; if it isn't installed, opens Steam's install window
-#     and waits), zips its game files and puts the zip in the RG477M's Download folder, for the
-#     game's first-start setup to import;
-#  2. puts the app (DaggerfallUnity-477M-32bit.apk and DaggerfallUnity-477M.apk, from this folder)
-#     in that Download folder too, to install by tapping one there;
-#  3. copies the mods laid out by RG477M-Daggerfall-Mods.ps1 into the game's data folder,
-#     Internal storage\Android\data\net.dfworkshop.dfu.rg477m\files\DaggerfallUnity.
-# The game makes that folder the first time it starts: install it, start it once and finish its
-# setup (the game files), close it, then run this script (again).
+#     and waits);
+#  2. lays out the game's data folder: the game files (ARENA2) in assets\GameFiles, where the
+#     game finds them by itself, and the mods made by RG477M-Daggerfall-Mods.ps1 in assets;
+#  3. copies that folder to Internal storage\Android\data\net.dfworkshop.dfu.rg477m\files, and
+#     the app (DaggerfallUnity-477M-32bit.apk and DaggerfallUnity-477M.apk, from this folder)
+#     to Download, to install by tapping one there.
+# The app can be installed before or after. A log is kept in C:\Daggerfall477M.
 #
 # Run it in PowerShell:
 #   powershell -ExecutionPolicy Bypass -File .\RG477M-Daggerfall-Copy.ps1
 
 param(
     [string]$Mods = "C:\Daggerfall477M\Daggerfall Unity mods\assets",
-    [string]$GameZip = "C:\Daggerfall477M\Daggerfall game files.zip",
+    [string]$Work = "C:\Daggerfall477M",
     # the 32-bit build runs every mod, if the device still runs 32-bit apps; the 64-bit one always runs
     [string[]]$Apks = @("DaggerfallUnity-477M-32bit.apk", "DaggerfallUnity-477M.apk")
 )
 
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
 $Package = "net.dfworkshop.dfu.rg477m"
 
-function Step($text) { Write-Host ""; Write-Host "== $text" -ForegroundColor Cyan }
-function Fail($text) { Write-Host $text -ForegroundColor Red; Read-Host "Press Enter to close" | Out-Null; exit 1 }
+New-Item -ItemType Directory -Force $Work | Out-Null
+$Log = Join-Path $Work "RG477M-Daggerfall-Copy-log.txt"
+Start-Transcript -Path $Log -Force | Out-Null
+trap {
+    Write-Host "ERROR: $_" -ForegroundColor Red
+    Write-Host $_.InvocationInfo.PositionMessage
+    Stop-Transcript | Out-Null
+    break
+}
+
+function Step($text) { Write-Host ""; Write-Host "== $(Get-Date -Format HH:mm:ss) $text" -ForegroundColor Cyan }
+function Fail($text) {
+    Write-Host $text -ForegroundColor Red
+    Write-Host "The log is $Log"
+    Stop-Transcript | Out-Null
+    exit 1
+}
 
 $shell = New-Object -ComObject Shell.Application
 
@@ -53,21 +69,42 @@ function Find-Storage {
     return $null
 }
 
-# Shell copies run in the background; wait until the copied item shows up and stops growing
-function Wait-Copied($folder, $name) {
-    $last = -1
-    for ($i = 0; $i -lt 3600; $i++) {
-        Start-Sleep -Seconds 2
+# files under a device folder, counted through the shell
+function Count-Files($folder) {
+    $n = 0
+    foreach ($item in $folder.Items()) {
+        if ($item.IsFolder) { $n += Count-Files $item.GetFolder } else { $n++ }
+    }
+    return $n
+}
+
+# Shell copies run in the background inside this process: wait until the device holds them all
+function Wait-Folder($parent, $name, $expected) {
+    $last = -1; $still = 0
+    for ($i = 0; $i -lt 480; $i++) {
+        Start-Sleep -Seconds 30
+        $folder = Child $parent $name
+        $n = if ($folder) { Count-Files $folder } else { 0 }
+        Write-Host "  $(Get-Date -Format HH:mm:ss) $n of $expected files"
+        if ($n -ge $expected) { return $true }
+        if ($n -eq $last) { $still++ } else { $still = 0 }
+        # nothing new for 20 minutes: Windows' copy has stopped
+        if ($still -ge 40) { return $false }
+        $last = $n
+    }
+    return $false
+}
+
+function Wait-File($folder, $name, $size) {
+    for ($i = 0; $i -lt 360; $i++) {
+        Start-Sleep -Seconds 5
         $item = $folder.Items() | Where-Object { $_.Name -eq $name } | Select-Object -First 1
-        if ($item) {
-            $size = $item.Size
-            if ($item.IsFolder -or $size -eq $last) { return }
-            $last = $size
-        }
+        if ($item -and $item.Size -ge $size) { return }
     }
 }
 
-# Steam's library folders, from its own list
+# Steam's libraries, from its own list; the game's largest ARENA2 folder (the Steam release has a
+# full one and a partial CD copy)
 function Find-Daggerfall {
     $steam = (Get-ItemProperty "HKCU:\Software\Valve\Steam" -ErrorAction SilentlyContinue).SteamPath
     $libraries = @()
@@ -79,40 +116,47 @@ function Find-Daggerfall {
         }
     }
     $libraries += "C:\Program Files (x86)\Steam"
-    # the folder's name differs between Steam releases; find the game's ARENA2 folder instead
+    $best = $null; $bestSize = 0
     foreach ($library in $libraries | Select-Object -Unique) {
         $common = Join-Path $library "steamapps\common"
         if (-not (Test-Path $common)) { continue }
         foreach ($game in Get-ChildItem $common -Directory | Where-Object { $_.Name -match '(?i)daggerfall' }) {
-            $arena2 = Get-ChildItem $game.FullName -Directory -Recurse -Depth 3 -Filter ARENA2 -ErrorAction SilentlyContinue |
-                Select-Object -First 1
-            if ($arena2) { return $arena2.Parent.FullName }
+            foreach ($arena2 in Get-ChildItem $game.FullName -Directory -Recurse -Depth 3 -Filter ARENA2 -ErrorAction SilentlyContinue) {
+                $size = (Get-ChildItem $arena2.FullName -File -Recurse | Measure-Object Length -Sum).Sum
+                if ($size -gt $bestSize) { $best = $arena2.FullName; $bestSize = $size }
+            }
         }
     }
-    return $null
+    return $best
 }
 
 Step "Daggerfall's game files"
-if (-not (Test-Path $GameZip)) {
-    $dagger = Find-Daggerfall
-    if (-not $dagger) {
-        Write-Host "Daggerfall isn't installed in Steam yet. Steam opens its install window now: click Install."
-        Write-Host "(It is free; if Steam says you don't own it, click 'Play Game' on its store page first.)"
-        Start-Process "steam://install/1812390"
-        for ($i = 0; $i -lt 360 -and -not $dagger; $i++) {
-            Start-Sleep -Seconds 5
-            $dagger = Find-Daggerfall
-        }
-        if (-not $dagger) { Fail "Daggerfall didn't appear in Steam's folders. Install it in Steam, then run this again." }
-        # let Steam finish writing the last files
-        Start-Sleep -Seconds 30
+$arena2 = Find-Daggerfall
+if (-not $arena2) {
+    Write-Host "Daggerfall isn't installed in Steam yet. Steam opens its install window now: click Install."
+    Write-Host "(It is free; if Steam says you don't own it, click 'Play Game' on its store page first.)"
+    Start-Process "steam://install/1812390"
+    for ($i = 0; $i -lt 360 -and -not $arena2; $i++) {
+        Start-Sleep -Seconds 5
+        $arena2 = Find-Daggerfall
     }
-    Write-Host "Zipping $dagger"
-    New-Item -ItemType Directory -Force (Split-Path $GameZip) | Out-Null
-    tar.exe -a -c -f $GameZip -C (Split-Path $dagger) (Split-Path $dagger -Leaf)
-    if ($LASTEXITCODE -ne 0) { Fail "Zipping the game files failed." }
+    if (-not $arena2) { Fail "Daggerfall didn't appear in Steam's folders. Install it in Steam, then run this again." }
+    # let Steam finish writing the last files
+    Start-Sleep -Seconds 30
 }
-Write-Host "Game files: $GameZip"
+Write-Host "Found $arena2"
+
+Step "Laying out the game's data folder"
+if (-not (Test-Path $Mods)) { Fail "No mods at $Mods. Run RG477M-Daggerfall-Mods.ps1 first." }
+$stage = Join-Path $Work "477M"
+if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+$assets = Join-Path $stage "DaggerfallUnity\assets"
+New-Item -ItemType Directory -Force (Join-Path $assets "GameFiles") | Out-Null
+Copy-Item -Path (Join-Path $Mods "*") -Destination $assets -Recurse -Force
+Copy-Item -LiteralPath $arena2 -Destination (Join-Path $assets "GameFiles\ARENA2") -Recurse -Force
+$source = Join-Path $stage "DaggerfallUnity"
+$fileCount = @(Get-ChildItem $source -File -Recurse).Count
+Write-Host "$fileCount files in $source"
 
 Step "Looking for the RG477M"
 $storage = Find-Storage
@@ -121,41 +165,39 @@ if (-not $storage) {
 }
 Write-Host "Found $($storage.Device) > $($storage.Name)"
 
-$download = Child $storage.Folder "Download"
-Step "Copying the game files to Download"
-$download.CopyHere($GameZip, 16)
-Wait-Copied $download (Split-Path $GameZip -Leaf)
-Write-Host "Done: when the game's first-start setup asks for the game files, pick $(Split-Path $GameZip -Leaf) in Download."
-
 Step "Copying the app to Download"
+$download = Child $storage.Folder "Download"
 foreach ($name in $Apks) {
     $apk = Join-Path $PSScriptRoot $name
     if (-not (Test-Path $apk)) { Write-Host "  (no $name here)"; continue }
     $download.CopyHere($apk, 16)
-    Wait-Copied $download $name
+    Wait-File $download $name (Get-Item $apk).Length
     Write-Host "  $name"
 }
-Write-Host "On the RG477M, open Files > Download and tap DaggerfallUnity-477M-32bit.apk first: it runs every mod."
-Write-Host "If Android says it isn't compatible with the device, install DaggerfallUnity-477M.apk instead."
 
-Step "Copying the mods"
-if (-not (Test-Path $Mods)) { Fail "No mods at $Mods. Run RG477M-Daggerfall-Mods.ps1 first." }
-$data = Child $storage.Folder "Android"
-foreach ($name in "data", $Package, "files", "DaggerfallUnity") {
-    if ($data) { $data = Child $data $name }
+Step "Copying the game files and mods to Android\data\$Package\files"
+$data = Child (Child $storage.Folder "Android") "data"
+if (-not $data) { Fail "The RG477M's Android\data folder isn't reachable over USB." }
+$app = Child $data $Package
+if (-not $app) {
+    $data.NewFolder($Package)
+    Start-Sleep -Seconds 3
+    $app = Child $data $Package
 }
-if (-not $data) {
-    Write-Host "The game's data folder isn't on the RG477M yet." -ForegroundColor Yellow
-    Write-Host "Install Daggerfall Unity 477M, start it once and finish its setup, close it, then run this again."
-    Read-Host "Press Enter to close (after Windows has finished copying the app)" | Out-Null
-    exit 0
+$files = Child $app "files"
+if (-not $files) {
+    $app.NewFolder("files")
+    Start-Sleep -Seconds 3
+    $files = Child $app "files"
 }
-Write-Host "Copying $Mods into Android\data\$Package\files\DaggerfallUnity."
-Write-Host "Windows shows its own copy window; if it asks about files that are already there, choose Replace."
+if (-not $files) { Fail "Couldn't make Android\data\$Package\files on the RG477M." }
 # 16: yes to all; 512: no new folder prompts; 1024: no error UI
-$data.CopyHere($Mods, 16 + 512 + 1024)
-Wait-Copied $data "assets"
-Write-Host ""
-# the copy runs inside this window's process, so it must stay open until Windows is done
-Read-Host "Wait for Windows' copy window to close, then press Enter here" | Out-Null
-Write-Host "The mods are on the RG477M. Start Daggerfall Unity 477M: its Mods screen lists them, switched on." -ForegroundColor Green
+$files.CopyHere($source, 16 + 512 + 1024)
+if (Wait-Folder $files "DaggerfallUnity" $fileCount) {
+    Write-Host ""
+    Write-Host "Done. On the RG477M: Files > Download, tap DaggerfallUnity-477M-32bit.apk (or, if Android" -ForegroundColor Green
+    Write-Host "says it isn't compatible, DaggerfallUnity-477M.apk), then start Daggerfall Unity 477M." -ForegroundColor Green
+    Stop-Transcript | Out-Null
+} else {
+    Fail "The copy stopped before every file reached the RG477M; run this again (files already there are replaced)."
+}
