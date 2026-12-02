@@ -79,9 +79,15 @@ function Find-Daggerfall {
         }
     }
     $libraries += "C:\Program Files (x86)\Steam"
+    # the folder's name differs between Steam releases; find the game's ARENA2 folder instead
     foreach ($library in $libraries | Select-Object -Unique) {
-        $dagger = Join-Path $library "steamapps\common\The Elder Scrolls II Daggerfall\DF\DAGGER"
-        if (Test-Path (Join-Path $dagger "ARENA2")) { return $dagger }
+        $common = Join-Path $library "steamapps\common"
+        if (-not (Test-Path $common)) { continue }
+        foreach ($game in Get-ChildItem $common -Directory | Where-Object { $_.Name -match '(?i)daggerfall' }) {
+            $arena2 = Get-ChildItem $game.FullName -Directory -Recurse -Depth 3 -Filter ARENA2 -ErrorAction SilentlyContinue |
+                Select-Object -First 1
+            if ($arena2) { return $arena2.Parent.FullName }
+        }
     }
     return $null
 }
