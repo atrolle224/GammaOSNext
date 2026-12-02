@@ -5,8 +5,9 @@
 # where it has one, and lays them out as the game's data folder expects:
 #   C:\Daggerfall477M\Daggerfall Unity mods\assets\Mods\*.dfmod  (and the loose Textures,
 #   Models, Sound, Text, WorldData... folders beside it)
-# A mod whose only .dfmod is a Windows build is left out: Android can't load it. The list of
-# those is at the end of the run and in the log.
+# A mod whose only .dfmod is a Windows build is converted: its bundle is unpacked and marked as
+# an Android one (the game draws its models with its own shaders). The list of those is at the
+# end of the run and in the log.
 #
 # Run it in PowerShell:
 #   powershell -ExecutionPolicy Bypass -File .\RG477M-Daggerfall-Mods.ps1
@@ -263,7 +264,173 @@ $Collection = @(
 
 # the folders Daggerfall Unity reads loose mod files from, inside its assets folder
 $LooseFolders = @("Textures", "Models", "Sound", "Text", "WorldData", "Quests", "Factions", "BIOGs",
-    "Fonts", "Spellbooks", "SpellIcons", "Images", "Movies", "Tables", "Terrain", "Mods")
+    "Fonts", "Spellbooks", "SpellIcons", "Images", "Movies", "Tables", "Terrain", "Mods", "Presets",
+    "QuestPacks", "Books", "SoundFonts")
+
+# Android can't load a .dfmod built for Windows; this rewrites one as an Android build
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+
+public static class DfmodRetarget
+{
+    const int Android = 13;
+
+    static int I32(byte[] b, int i) { return (b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]; }
+    static long I64(byte[] b, int i) { return ((long)(uint)I32(b, i) << 32) | (uint)I32(b, i + 4); }
+    static int U16(byte[] b, int i) { return (b[i] << 8) | b[i + 1]; }
+
+    static string CStr(byte[] b, ref int i)
+    {
+        int j = Array.IndexOf(b, (byte)0, i);
+        string s = Encoding.UTF8.GetString(b, i, j - i);
+        i = j + 1;
+        return s;
+    }
+
+    static byte[] Lz4(byte[] src, int offset, int length, int size)
+    {
+        byte[] dst = new byte[size];
+        int i = offset, end = offset + length, o = 0;
+        while (i < end)
+        {
+            int token = src[i++];
+            int lit = token >> 4;
+            if (lit == 15) { int b; do { b = src[i++]; lit += b; } while (b == 255); }
+            Buffer.BlockCopy(src, i, dst, o, lit);
+            i += lit; o += lit;
+            if (i >= end) break;
+            int back = src[i] | (src[i + 1] << 8);
+            i += 2;
+            int match = token & 15;
+            if (match == 15) { int b; do { b = src[i++]; match += b; } while (b == 255); }
+            match += 4;
+            for (int k = 0; k < match; k++, o++) dst[o] = dst[o - back];
+        }
+        return dst;
+    }
+
+    static byte[] Unpack(byte[] src, int offset, int length, int size, int flags)
+    {
+        switch (flags & 0x3f)
+        {
+            case 0:
+                byte[] copy = new byte[length];
+                Buffer.BlockCopy(src, offset, copy, 0, length);
+                return copy;
+            case 2:
+            case 3:
+                return Lz4(src, offset, length, size);
+            default:
+                throw new NotSupportedException("compression " + (flags & 0x3f));
+        }
+    }
+
+    // offset of the target platform field in a SerializedFile
+    static int PlatformOffset(byte[] d, int start)
+    {
+        int version = I32(d, start + 8);
+        int i = start + (version >= 22 ? 48 : 20);
+        while (d[i] != 0) i++;
+        return i + 1;
+    }
+
+    // The platform a .dfmod was built for (13 = Android), or -1 if unreadable.
+    // Rewrites a bundle built for another platform as an uncompressed Android one at dst.
+    public static int Convert(string src, string dst)
+    {
+        byte[] b = File.ReadAllBytes(src);
+        int i = 0;
+        if (CStr(b, ref i) != "UnityFS") return -1;
+        int version = I32(b, i); i += 4;
+        CStr(b, ref i);
+        string unity = CStr(b, ref i);
+        i += 8;
+        int infoPacked = I32(b, i), infoSize = I32(b, i + 4), flags = I32(b, i + 8);
+        i += 12;
+        if (version >= 7) i = (i + 15) & ~15;
+        int infoAt, dataAt;
+        if ((flags & 0x80) != 0) { infoAt = b.Length - infoPacked; dataAt = i; }
+        else { infoAt = i; dataAt = i + infoPacked; }
+        if ((flags & 0x200) != 0) dataAt = (dataAt + 15) & ~15;
+        byte[] info = Unpack(b, infoAt, infoPacked, infoSize, flags);
+
+        int j = 16;
+        int blockCount = I32(info, j); j += 4;
+        var blocks = new List<int[]>();
+        long total = 0;
+        for (int k = 0; k < blockCount; k++, j += 10)
+        {
+            blocks.Add(new[] { I32(info, j), I32(info, j + 4), U16(info, j + 8) });
+            total += (uint)I32(info, j);
+        }
+        byte[] data = new byte[total];
+        int p = dataAt, o = 0;
+        foreach (int[] block in blocks)
+        {
+            byte[] chunk = Unpack(b, p, block[1], block[0], block[2]);
+            Buffer.BlockCopy(chunk, 0, data, o, chunk.Length);
+            p += block[1]; o += chunk.Length;
+        }
+
+        int nodeCount = I32(info, j); j += 4;
+        int platform = -1;
+        var nodes = new MemoryStream();
+        for (int k = 0; k < nodeCount; k++)
+        {
+            long offset = I64(info, j), size = I64(info, j + 8);
+            int nodeFlags = I32(info, j + 16);
+            int nameAt = j + 20;
+            j = nameAt;
+            CStr(info, ref j);
+            if ((nodeFlags & 4) != 0)
+            {
+                int at = PlatformOffset(data, (int)offset);
+                platform = BitConverter.ToInt32(data, at);
+                BitConverter.GetBytes(Android).CopyTo(data, at);
+            }
+            nodes.Write(info, nameAt - 20, j - nameAt + 20);
+        }
+        if (platform == Android || platform < 0) return platform;
+
+        var head = new MemoryStream();
+        Put(head, Encoding.ASCII.GetBytes("UnityFS\0"));
+        PutI32(head, 7);
+        Put(head, Encoding.ASCII.GetBytes("5.x.x\0"));
+        Put(head, Encoding.ASCII.GetBytes(unity + "\0"));
+        int infoLength = 16 + 4 + 10 + 4 + (int)nodes.Length;
+        int infoStart = ((int)head.Length + 20 + 15) & ~15;
+        int dataStart = (infoStart + infoLength + 15) & ~15;
+        PutI64(head, dataStart + data.LongLength);
+        PutI32(head, infoLength);
+        PutI32(head, infoLength);
+        PutI32(head, 0x40 | 0x200);
+        head.SetLength(infoStart);
+        head.Position = infoStart;
+        Put(head, new byte[16]);
+        PutI32(head, 1);
+        PutI32(head, data.Length);
+        PutI32(head, data.Length);
+        head.WriteByte(0); head.WriteByte(0x40);
+        PutI32(head, nodeCount);
+        nodes.WriteTo(head);
+        head.SetLength(dataStart);
+        using (var file = File.Create(dst))
+        {
+            head.WriteTo(file);
+            file.Write(data, 0, data.Length);
+        }
+        return platform;
+    }
+
+    static void Put(Stream s, byte[] b) { s.Write(b, 0, b.Length); }
+    static void PutI32(Stream s, int v) { Put(s, new[] { (byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v }); }
+    static void PutI64(Stream s, long v) { PutI32(s, (int)(v >> 32)); PutI32(s, (int)v); }
+}
+
+'@
 
 # ---------------------------------------------------------------------------- tools and key
 
@@ -313,6 +480,7 @@ if (Test-Path $Out) { Remove-Item $Out -Recurse -Force }
 New-Item -ItemType Directory -Force (Join-Path $Assets "Mods") | Out-Null
 $added = 0
 $left = New-Object Collections.Generic.List[string]
+$converted = New-Object Collections.Generic.List[string]
 $failed = New-Object Collections.Generic.List[string]
 
 foreach ($entry in $Collection) {
@@ -349,15 +517,32 @@ foreach ($entry in $Collection) {
             $android = @($mods | Where-Object { $_.FullName.Substring($Temp.Length) -match '(?i)android' })
             if ($android.Count -gt 0) { $mods = $android }
             else {
-                $left.Add("$name (Windows build only)")
-                $mods = @()
+                # one platform's builds: Windows where the archive has several
+                $windows = @($mods | Where-Object { $_.FullName.Substring($Temp.Length) -match '(?i)windows' })
+                if ($windows.Count -gt 0) { $mods = $windows }
+                else {
+                    $mods = @($mods | Where-Object { $_.FullName.Substring($Temp.Length) -notmatch '(?i)\b(linux|osx|mac)\b' })
+                }
             }
         } elseif ($kind -eq 'android' -and $mods.Count -gt 1) {
             $android = @($mods | Where-Object { $_.FullName.Substring($Temp.Length) -match '(?i)android' })
             if ($android.Count -gt 0) { $mods = $android }
         }
+        $windowsOnly = $false
+        $placed = 0
         foreach ($m in $mods) {
-            Copy-Item -LiteralPath $m.FullName -Destination (Join-Path $Assets "Mods") -Force
+            $dest = Join-Path (Join-Path $Assets "Mods") $m.Name
+            try { $platform = [DfmodRetarget]::Convert($m.FullName, $dest) }
+            catch {
+                $left.Add("$name ($($m.Name) can't be converted: $($_.Exception.InnerException.Message))")
+                continue
+            }
+            $placed++
+            if ($platform -eq 13 -or $platform -lt 0) {
+                Copy-Item -LiteralPath $m.FullName -Destination $dest -Force
+            } else {
+                $windowsOnly = $true
+            }
             # settings presets beside the mod
             Get-ChildItem -LiteralPath $m.DirectoryName -File | Where-Object { $_.Extension -in '.json', '.ini' } |
                 ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $Assets "Mods") -Force }
@@ -381,9 +566,14 @@ foreach ($entry in $Collection) {
                 $loose++
             }
         }
-        if ($mods.Count -gt 0 -or $loose -gt 0) {
+        if ($placed -gt 0 -or $loose -gt 0) {
             $added++
-            Write-Host "  $name"
+            if ($windowsOnly) {
+                $converted.Add($name)
+                Write-Host "  $name (converted from the Windows build)"
+            } else {
+                Write-Host "  $name"
+            }
         } elseif (-not ($left | Where-Object { $_.StartsWith($name) })) {
             $left.Add("$name (nothing Daggerfall Unity reads in the archive)")
         }
@@ -398,9 +588,14 @@ if (Test-Path $Temp) { Remove-Item $Temp -Recurse -Force }
 
 Step "Done"
 Write-Host "$added of $($Collection.Count) files laid out in $Assets"
+if ($converted.Count -gt 0) {
+    Write-Host ""
+    Write-Host "Converted from their Windows builds ($($converted.Count)):"
+    $converted | ForEach-Object { Write-Host "  $_" }
+}
 if ($left.Count -gt 0) {
     Write-Host ""
-    Write-Host "Left out, no Android build (Android can't load a Windows .dfmod):" -ForegroundColor Yellow
+    Write-Host "Left out:" -ForegroundColor Yellow
     $left | ForEach-Object { Write-Host "  $_" }
 }
 if ($failed.Count -gt 0) {

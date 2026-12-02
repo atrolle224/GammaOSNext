@@ -26,7 +26,7 @@ def edit(rel, old, new, count=1):
         f.write(s.replace(old, new))
 
 
-for name in ("Gamepad477M.cs", "ControlsHelp477M.cs", "CrtOverlay477M.cs"):
+for name in ("Gamepad477M.cs", "ControlsHelp477M.cs", "CrtOverlay477M.cs", "Iliac477M.cs", "ModShaders477M.cs"):
     shutil.copy(os.path.join(here, name), os.path.join(root, "Assets/Scripts/Game", name))
 
 # Unity's Input System for the controllers, beside the old input the game reads (already "Both")
@@ -47,6 +47,18 @@ edit("Assets/Android/Scripts/TouchscreenInputManager.cs",
      "public static bool IsTouchscreenActive => IsTouchscreenInputEnabled && isMobilePlatform && !_isInDaggerfallGUI;",
      "public static bool IsTouchscreenActive => IsTouchscreenInputEnabled && isMobilePlatform && !_isInDaggerfallGUI"
      " && !Gamepad477M.Active;")
+
+# the collection's setup steps (settings, presets, load order) when its mods are first found
+edit("Assets/Game/Addons/ModSupport/ModManager.cs",
+     "                LoadModSettings();\n                SortMods();\n",
+     "                LoadModSettings();\n                SortMods();\n                Iliac477M.Apply(this, mods);\n")
+
+# mods converted from Windows builds: the game's own shaders for theirs
+mod_cs = "Assets/Game/Addons/ModSupport/Mod.cs"
+edit(mod_cs, "la.Obj = AssetBundle.LoadAsset(assetname);", "la.Obj = ModShaders477M.Fix(AssetBundle.LoadAsset(assetname));")
+edit(mod_cs, "AddAsset(assetname, request.asset);", "AddAsset(assetname, ModShaders477M.Fix(request.asset));")
+edit(mod_cs, "asset = AssetBundle.LoadAsset<T>(assetName);", "asset = ModShaders477M.Fix(AssetBundle.LoadAsset<T>(assetName));")
+edit(mod_cs, "la.Obj = AssetBundle.LoadAsset<T>(assetName);", "la.Obj = ModShaders477M.Fix(AssetBundle.LoadAsset<T>(assetName));")
 
 # Mono builds only for 32-bit ARM on Android
 if mono:

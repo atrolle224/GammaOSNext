@@ -168,9 +168,16 @@ DAGGERFALL (DAGGERFALL UNITY 477M)
    Mods (Cegmeister's Iliac Overhaul): on the PC run
      powershell -ExecutionPolicy Bypass -File .\RG477M-Daggerfall-Mods.ps1
    It downloads the collection with your Nexus key (Android builds where a mod
-   has one) into C:\Daggerfall477M\Daggerfall Unity mods\assets. Start the app
-   once and finish its setup, close it, then copy that assets folder into
+   has one; a mod with only a Windows build is converted for Android) into
+   C:\Daggerfall477M\Daggerfall Unity mods\assets. Start the app once and finish
+   its setup, close it, then copy that assets folder into
    Internal storage\Android\data\net.dfworkshop.dfu.rg477m\files\DaggerfallUnity.
+   The app does the collection's setup steps when it first finds its mods:
+   Darker Dungeons below Climates & Calories, Iliac Puddle No More below World
+   of Daggerfall, Roleplay & Realism's riding and archery off (Free Rein and
+   Tome of Battle do those), Better Ambience's footsteps off, Tome of Battle's
+   archery on Global, and the Vanilla Friendly and Wilhelm's Big Hud presets.
+   Mods with scripts run only in DaggerfallUnity-477M-32bit.apk.
 
 PLAYSTATION
    PlayStation starts RetroArch with SwanStation, the open-source branch of
