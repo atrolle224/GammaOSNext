@@ -20,8 +20,8 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 Get-ChildItem $Out -File | Remove-Item -Force
 Start-Transcript -Path (Join-Path (Split-Path $Out) "RG477M-Daggerfall-Log-run.txt") -Force | Out-Null
 $found = $null
-foreach ($device in $shell.NameSpace(17).Items()) {
-    if ($device.Path -notmatch '^::|\\\\\?\\usb') { continue }
+# only USB (MTP) devices: other shell items can hang when opened
+foreach ($device in $shell.NameSpace(17).Items() | Where-Object { $_.Path -match '\\\\\?\\usb' -or $_.Name -match '477' }) {
     foreach ($storage in $device.GetFolder.Items()) {
         $folder = $storage.GetFolder
         foreach ($name in "Android", "data", $Package, "files", "DaggerfallUnity") {
