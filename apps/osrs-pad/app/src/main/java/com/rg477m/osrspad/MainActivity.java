@@ -71,8 +71,8 @@ public class MainActivity extends Activity {
         box.addView(title);
 
         TextView about = new TextView(this);
-        about.setText("Plays the official Old School RuneScape app, and Beamdog's Baldur's Gate, Icewind Dale "
-                + "and Planescape: Torment, with your controller, no root needed. "
+        about.setText("Plays the official Old School RuneScape app, and Beamdog's Baldur's Gate, Baldur's Gate II, "
+                + "Icewind Dale and Planescape: Torment (Enhanced Editions), with your controller, no root needed. "
                 + "It only acts while one of those games is open.\n\n"
                 + "One-time setup:\n"
                 + "1. Tap \"Accessibility settings\" and turn on OSRS Pad.\n"
