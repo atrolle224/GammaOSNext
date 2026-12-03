@@ -1,0 +1,59 @@
+# Builds Dolphin MMJR2 477M from atrolle224/dolphin's mmjr2-477m branch here, as that repository's
+# own Actions are off. The artifact has the name the Daijishou setup takes.
+name: Dolphin MMJR2 477M
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or commit of atrolle224/dolphin
+        default: mmjr2-477m
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: atrolle224/dolphin
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+
+      - name: Submodules
+        run: git submodule update --init --depth 1 Externals/mGBA/mgba Externals/rcheevos/rcheevos
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+
+      - name: Android SDK packages
+        run: |
+          set -e
+          sdkmanager=$(ls $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | head -1)
+          yes | $sdkmanager --licenses > /dev/null || true
+          $sdkmanager --install "ndk;21.4.7075529" "cmake;3.10.2.4988404" "platforms;android-31" "build-tools;30.0.3" > /dev/null
+
+      - name: Signing key
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/atrolle224/GammaOSNext keys
+          git -C keys sparse-checkout set ports/keys
+          echo "RG477M_KEYSTORE=$PWD/keys/ports/keys/rg477m-ports.keystore" >> $GITHUB_ENV
+
+      - name: Build
+        working-directory: Source/Android
+        env:
+          RG477M_KEYSTORE_PASSWORD: android
+          RG477M_KEY_ALIAS: rg477m
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mmjr2-477m-arm64
+          path: Source/Android/app/build/outputs/apk/release/*.apk
