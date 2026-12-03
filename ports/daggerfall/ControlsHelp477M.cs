@@ -1,7 +1,10 @@
+using System.IO;
+using System.Linq;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 // The controller layout, shown each time the app opens and with Select + R3.
-// Any controller button or a tap closes it.
+// Any button or a tap closes it, and it closes by itself after a while.
 public class ControlsHelp477M : MonoBehaviour
 {
     public static bool Visible;
@@ -28,6 +31,10 @@ public class ControlsHelp477M : MonoBehaviour
         "Both controllers work at once. Touch the screen to bring back the on-screen controls.\n\n" +
         "Press any button or tap to close";
 
+    private const float ShownFor = 20f;
+    private static float shownAt;
+    private float scannedAt = -100f;
+
     private GUIStyle style;
     private GUIStyle backdrop;
     private Texture2D shade;
@@ -38,17 +45,68 @@ public class ControlsHelp477M : MonoBehaviour
         var go = new GameObject("ControlsHelp477M");
         DontDestroyOnLoad(go);
         go.AddComponent<ControlsHelp477M>();
-        Visible = true;
+        Show();
     }
 
     public static void Show()
     {
         Visible = true;
+        shownAt = Time.unscaledTime;
     }
 
     public static void Close()
     {
         Visible = false;
+    }
+
+    private void Update()
+    {
+        if (Visible && (Input.anyKeyDown || Input.touchCount > 0 || Time.unscaledTime - shownAt > ShownFor))
+        {
+            Close();
+        }
+        // the logs show up over USB (MTP) only once Android's media scanner knows them
+        if (Application.platform == RuntimePlatform.Android && Time.unscaledTime - scannedAt > 30f)
+        {
+            scannedAt = Time.unscaledTime;
+            ScanLogs();
+        }
+    }
+
+    private static void ScanLogs()
+    {
+        try
+        {
+            string dir = Path.Combine(Application.persistentDataPath, "DaggerfallUnity");
+            string[] logs = { Path.Combine(dir, "Player.log"), Path.Combine(dir, "Player-prev.log") };
+            string[] found = logs.Where(File.Exists).ToArray();
+            if (found.Length == 0)
+            {
+                return;
+            }
+            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+            using (var scanner = new AndroidJavaClass("android.media.MediaScannerConnection"))
+            {
+                System.IntPtr cls = scanner.GetRawClass();
+                System.IntPtr method = AndroidJNI.GetStaticMethodID(cls, "scanFile",
+                    "(Landroid/content/Context;[Ljava/lang/String;[Ljava/lang/String;" +
+                    "Landroid/media/MediaScannerConnection$OnScanCompletedListener;)V");
+                object[] args = { activity, found, null, null };
+                jvalue[] jargs = AndroidJNIHelper.CreateJNIArgArray(args);
+                AndroidJNI.CallStaticVoidMethod(cls, method, jargs);
+                AndroidJNIHelper.DeleteJNIArgArray(args, jargs);
+            }
+        }
+        catch (System.Exception)
+        {
+        }
+    }
+
+    private static string Controllers()
+    {
+        var names = InputSystem.devices.Where(d => d is Gamepad || d is Joystick).Select(d => d.displayName).ToArray();
+        return names.Length == 0 ? "Controllers found: none" : "Controllers found: " + string.Join(", ", names);
     }
 
     private void OnGUI()
@@ -78,7 +136,7 @@ public class ControlsHelp477M : MonoBehaviour
         GUI.Box(new Rect(0, 0, Screen.width, Screen.height), GUIContent.none, backdrop);
         var margin = Screen.height / 16f;
         var area = new Rect(margin, margin, Screen.width - 2 * margin, Screen.height - 2 * margin);
-        GUI.Label(area, Text.Replace("\t", "  -  "), style);
+        GUI.Label(area, Text.Replace("\t", "  -  ") + "\n" + Controllers(), style);
 
         var e = Event.current;
         if (e.type == EventType.MouseDown)
