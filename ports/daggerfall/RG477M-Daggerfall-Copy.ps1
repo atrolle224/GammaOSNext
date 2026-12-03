@@ -195,19 +195,13 @@ foreach ($name in $Apks) {
 Step "Copying the game files and mods to Android\data\$Package\files"
 $data = Child (Child $storage.Folder "Android") "data"
 if (-not $data) { Fail "The RG477M's Android\data folder isn't reachable over USB." }
+# the app's own folder: one made over USB before the app is installed can't be written by the app,
+# which then hangs on its first start
 $app = Child $data $Package
-if (-not $app) {
-    $data.NewFolder($Package)
-    Start-Sleep -Seconds 3
-    $app = Child $data $Package
-}
-$files = Child $app "files"
+$files = if ($app) { Child $app "files" } else { $null }
 if (-not $files) {
-    $app.NewFolder("files")
-    Start-Sleep -Seconds 3
-    $files = Child $app "files"
+    Fail "Install Daggerfall Unity 477M on the RG477M and start it once (close it at the game files screen), then run this again."
 }
-if (-not $files) { Fail "Couldn't make Android\data\$Package\files on the RG477M." }
 # Copies what the device doesn't have yet, so Windows never stops to ask about a file that is
 # already there (the app's own files, or an earlier copy); returns how many files it sent.
 function Copy-Missing($local, $device) {
