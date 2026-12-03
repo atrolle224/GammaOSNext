@@ -38,9 +38,20 @@ public static class Iliac477M
             foreach (Mod mod in mods)
                 Configure(mod);
 
+            // every mod below the ones it depends on, as the game's own sort puts them
+            bool sorted = mods.Any(m => m.Enabled && m.ModInfo.Dependencies != null &&
+                m.ModInfo.Dependencies.Any(d =>
+                {
+                    Mod target = d.IsPeer ? null : manager.GetModFromName(d.Name);
+                    return target != null && m.LoadPriority < target.LoadPriority;
+                }));
+            if (sorted)
+                manager.AutoSortMods();
+
             // Darker Dungeons' campfires need it below Climates & Calories
-            bool moved = LoadAfter(mods, Named(mods, "darker dungeons"), Named(mods, "climates & calories"));
-            moved |= LoadAfter(mods, Named(mods, "puddle"), mods.Where(m => Matches(m, "world of daggerfall")).ToList());
+            bool moved = LoadAfter(mods, Named(mods, "darker dungeons"), Named(mods, "climates & calories"), sorted);
+            moved |= LoadAfter(mods, Named(mods, "puddle"), mods.Where(m => Matches(m, "world of daggerfall")).ToList(), sorted);
+            moved |= sorted;
             if (moved)
             {
                 manager.SortMods();
@@ -95,13 +106,13 @@ public static class Iliac477M
         PlayerPrefs.SetInt(key, 1);
     }
 
-    // puts each of mods after (below) every one of anchors, once
-    static bool LoadAfter(List<Mod> all, List<Mod> mods, List<Mod> anchors)
+    // puts each of mods after (below) every one of anchors, once, or again after a sort
+    static bool LoadAfter(List<Mod> all, List<Mod> mods, List<Mod> anchors, bool again)
     {
         if (mods.Count == 0 || anchors.Count == 0)
             return false;
         string key = Done + "order." + mods[0].FileName;
-        if (PlayerPrefs.GetInt(key, 0) == 1)
+        if (!again && PlayerPrefs.GetInt(key, 0) == 1)
             return false;
         PlayerPrefs.SetInt(key, 1);
 
