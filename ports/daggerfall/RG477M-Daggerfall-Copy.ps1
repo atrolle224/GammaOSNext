@@ -18,7 +18,7 @@ param(
     [string]$Mods = "C:\Daggerfall477M\Daggerfall Unity mods\assets",
     [string]$Work = "C:\Daggerfall477M",
     # the 32-bit build runs every mod, if the device still runs 32-bit apps; the 64-bit one always runs
-    [string[]]$Apks = @("DaggerfallUnity-477M-32bit.apk", "DaggerfallUnity-477M.apk")
+    [string[]]$Apks = @(Get-ChildItem -Path $PSScriptRoot -Filter "DaggerfallUnity-477M*.apk" | Sort-Object Name | ForEach-Object Name)
 )
 
 $ErrorActionPreference = "Stop"
@@ -183,6 +183,8 @@ $download = Child $storage.Folder "Download"
 foreach ($name in $Apks) {
     $apk = Join-Path $PSScriptRoot $name
     if (-not (Test-Path $apk)) { Write-Host "  (no $name here)"; continue }
+    # Windows would stop to ask about replacing it: a newer build comes with a new file name
+    if ($download.Items() | Where-Object { $_.Name -eq $name }) { Write-Host "  $name (already there)"; continue }
     $download.CopyHere($apk, 16)
     Wait-File $download $name
     Write-Host "  $name"
