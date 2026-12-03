@@ -26,7 +26,7 @@ def edit(rel, old, new, count=1):
         f.write(s.replace(old, new))
 
 
-for name in ("Gamepad477M.cs", "ControlsHelp477M.cs", "CrtOverlay477M.cs", "Iliac477M.cs", "ModShaders477M.cs"):
+for name in ("Gamepad477M.cs", "ControlsHelp477M.cs", "CrtOverlay477M.cs", "Iliac477M.cs", "ModShaders477M.cs", "ModNames477M.cs"):
     shutil.copy(os.path.join(here, name), os.path.join(root, "Assets/Scripts/Game", name))
 
 # Unity's Input System for the controllers, beside the old input the game reads (already "Both")
@@ -52,6 +52,16 @@ edit("Assets/Android/Scripts/TouchscreenInputManager.cs",
 edit("Assets/Game/Addons/ModSupport/ModManager.cs",
      "                LoadModSettings();\n                SortMods();\n",
      "                LoadModSettings();\n                SortMods();\n                Iliac477M.Apply(this, mods);\n")
+
+# a mod asking for another by its original name finds that mod's renamed Android build
+mm = "Assets/Game/Addons/ModSupport/ModManager.cs"
+edit(mm, "            return mods.FirstOrDefault(x => x.FileName.Equals(name, StringComparison.Ordinal));",
+     "            return mods.FirstOrDefault(x => x.FileName.Equals(name, StringComparison.Ordinal)) ??\n"
+     "                mods.FirstOrDefault(x => ModNames477M.Same(x.FileName, name));")
+edit(mm, "                if (mods[i].Title == modTitle)\n                    return i;\n            }\n            return -1;",
+     "                if (mods[i].Title == modTitle)\n                    return i;\n            }\n"
+     "            for (int i = 0; i < mods.Count; i++)\n            {\n"
+     "                if (ModNames477M.Same(mods[i].Title, modTitle))\n                    return i;\n            }\n            return -1;")
 
 # mods converted from Windows builds: the game's own shaders for theirs
 mod_cs = "Assets/Game/Addons/ModSupport/Mod.cs"

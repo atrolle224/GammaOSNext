@@ -49,8 +49,8 @@ public static class Iliac477M
                 manager.AutoSortMods();
 
             // Darker Dungeons' campfires need it below Climates & Calories
-            bool moved = LoadAfter(mods, Named(mods, "darker dungeons"), Named(mods, "climates & calories"), sorted);
-            moved |= LoadAfter(mods, Named(mods, "puddle"), mods.Where(m => Matches(m, "world of daggerfall")).ToList(), sorted);
+            bool moved = LoadAfter(manager, mods, Named(mods, "darker dungeons"), Named(mods, "climates & calories"), sorted);
+            moved |= LoadAfter(manager, mods, Named(mods, "puddle"), mods.Where(m => Matches(m, "world of daggerfall")).ToList(), sorted);
             moved |= sorted;
             if (moved)
             {
@@ -106,8 +106,9 @@ public static class Iliac477M
         PlayerPrefs.SetInt(key, 1);
     }
 
-    // puts each of mods after (below) every one of anchors, once, or again after a sort
-    static bool LoadAfter(List<Mod> all, List<Mod> mods, List<Mod> anchors, bool again)
+    // puts each of mods after (below) every one of anchors, once, or again after a sort; the mods
+    // that need one of them below it go along, so no mod ends up above one it depends on
+    static bool LoadAfter(ModManager manager, List<Mod> all, List<Mod> mods, List<Mod> anchors, bool again)
     {
         if (mods.Count == 0 || anchors.Count == 0)
             return false;
@@ -120,10 +121,23 @@ public static class Iliac477M
         int last = anchors.Max(a => order.IndexOf(a));
         if (mods.All(m => order.IndexOf(m) > last))
             return false;
-        foreach (Mod m in mods)
+
+        var moving = new List<Mod>(mods);
+        for (int i = 0; i < moving.Count; i++)
+        {
+            foreach (Mod m in order)
+            {
+                if (moving.Contains(m) || anchors.Contains(m) || order.IndexOf(m) > last || m.ModInfo.Dependencies == null)
+                    continue;
+                if (m.ModInfo.Dependencies.Any(d => !d.IsPeer && manager.GetModFromName(d.Name) == moving[i]))
+                    moving.Add(m);
+            }
+        }
+        moving = moving.OrderBy(m => order.IndexOf(m)).ToList();
+        foreach (Mod m in moving)
             order.Remove(m);
         last = anchors.Max(a => order.IndexOf(a));
-        order.InsertRange(last + 1, mods);
+        order.InsertRange(last + 1, moving);
         for (int i = 0; i < order.Count; i++)
             order[i].LoadPriority = i;
         return true;
