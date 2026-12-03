@@ -52,10 +52,14 @@ function Child($folder, $name) {
     return $null
 }
 
-# the storage of a phone-like device in "This PC": the folder holding Android and Download
+# the storage of a phone-like device in "This PC": the folder holding Android and Download.
+# Only USB (MTP) devices are opened: other shell items, like network places, can hang when opened.
 function Find-Storage {
-    foreach ($device in $shell.NameSpace(17).Items()) {
-        if ($device.Path -notmatch '^::|\\\\\?\\usb') { continue }
+    $devices = @($shell.NameSpace(17).Items() | Where-Object { $_.Path -match '\\\\\?\\usb' -or $_.Name -match '477' })
+    # the RG477M first
+    $devices = @($devices | Where-Object { $_.Name -match '477' }) + @($devices | Where-Object { $_.Name -notmatch '477' })
+    foreach ($device in $devices) {
+        Write-Host "  $(Get-Date -Format HH:mm:ss) checking $($device.Name)"
         $root = $device.GetFolder
         if (-not $root) { continue }
         foreach ($storage in $root.Items()) {
@@ -65,6 +69,10 @@ function Find-Storage {
                 return @{ Device = $device.Name; Name = $storage.Name; Folder = $folder }
             }
         }
+    }
+    if ($devices.Count -eq 0) {
+        Write-Host "  No USB device in This PC. Items there:"
+        $shell.NameSpace(17).Items() | ForEach-Object { Write-Host "    $($_.Name)  [$($_.Path)]" }
     }
     return $null
 }
@@ -166,7 +174,7 @@ Write-Host "$fileCount files in $source"
 Step "Looking for the RG477M"
 $storage = Find-Storage
 if (-not $storage) {
-    Fail "No device found. Plug the RG477M in, choose File transfer on it, and run this again."
+    Fail "No device found. Unplug the RG477M, plug it in again, choose File transfer on it, and run this again."
 }
 Write-Host "Found $($storage.Device) > $($storage.Name)"
 
