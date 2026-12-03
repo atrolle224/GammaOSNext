@@ -26,7 +26,7 @@ def edit(rel, old, new, count=1):
         f.write(s.replace(old, new))
 
 
-for name in ("Gamepad477M.cs", "ControlsHelp477M.cs", "CrtOverlay477M.cs", "Iliac477M.cs", "ModShaders477M.cs", "ModNames477M.cs"):
+for name in ("Gamepad477M.cs", "ControlsHelp477M.cs", "CrtOverlay477M.cs", "Iliac477M.cs", "ModShaders477M.cs", "ModNames477M.cs", "LogExport477M.cs"):
     shutil.copy(os.path.join(here, name), os.path.join(root, "Assets/Scripts/Game", name))
 
 # Unity's Input System for the controllers, beside the old input the game reads (already "Both")
