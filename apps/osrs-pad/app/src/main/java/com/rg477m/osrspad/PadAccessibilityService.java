@@ -2,7 +2,9 @@ package com.rg477m.osrspad;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
+import android.content.ComponentName;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Path;
@@ -113,11 +115,28 @@ public class PadAccessibilityService extends AccessibilityService {
             return;
         }
         boolean beamdog = pkg.startsWith("com.beamdog.");
+        // a popup, toast or dialog of another app over the game (a sign-in or licence check) is not
+        // leaving the game: only another app's own screen is
+        if (active && !beamdog && !pkg.equals(PlayActivity.OSRS) && !isActivity(pkg, event.getClassName())) {
+            return;
+        }
         if (beamdog != infinity && active) {
             setActive(false);
         }
         infinity = beamdog;
         setActive(beamdog || pkg.equals(PlayActivity.OSRS));
+    }
+
+    private boolean isActivity(String pkg, CharSequence cls) {
+        if (cls == null) {
+            return true;
+        }
+        try {
+            getPackageManager().getActivityInfo(new ComponentName(pkg, cls.toString()), 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
     }
 
     private void setActive(boolean on) {
