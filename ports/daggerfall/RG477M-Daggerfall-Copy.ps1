@@ -204,14 +204,41 @@ if (-not $files) {
     $files = Child $app "files"
 }
 if (-not $files) { Fail "Couldn't make Android\data\$Package\files on the RG477M." }
+# Copies what the device doesn't have yet, so Windows never stops to ask about a file that is
+# already there (the app's own files, or an earlier copy); returns how many files it sent.
+function Copy-Missing($local, $device) {
+    $sent = 0
+    $have = @{}
+    foreach ($item in $device.Items()) { $have[$item.Name] = $item }
+    foreach ($entry in Get-ChildItem -LiteralPath $local) {
+        $existing = $have[$entry.Name]
+        if ($existing) {
+            if ($entry.PSIsContainer -and $existing.IsFolder) { $sent += Copy-Missing $entry.FullName $existing.GetFolder }
+            continue
+        }
+        # 4: no progress window; 16: yes to all; 512: no new folder prompts; 1024: no error UI
+        $device.CopyHere($entry.FullName, 4 + 16 + 512 + 1024)
+        if ($entry.PSIsContainer) { $sent += @(Get-ChildItem -LiteralPath $entry.FullName -File -Recurse).Count }
+        else { $sent++ }
+    }
+    return $sent
+}
+
 $there = Child $files "DaggerfallUnity"
-$copied = $there -and (Count-Files $there) -ge $fileCount
-if ($copied) {
-    Write-Host "Already there."
-} else {
-    # 16: yes to all; 512: no new folder prompts; 1024: no error UI
-    $files.CopyHere($source, 16 + 512 + 1024)
+if (-not $there) {
+    $files.CopyHere($source, 4 + 16 + 512 + 1024)
     $copied = Wait-Folder $files "DaggerfallUnity" $fileCount
+} else {
+    $before = Count-Files $there
+    Write-Host "  $before files there already"
+    $sent = Copy-Missing $source $there
+    if ($sent -eq 0) {
+        Write-Host "Already there."
+        $copied = $true
+    } else {
+        Write-Host "  copying $sent files"
+        $copied = Wait-Folder $files "DaggerfallUnity" ($before + $sent)
+    }
 }
 if ($copied) {
     Write-Host ""
@@ -219,5 +246,5 @@ if ($copied) {
     Write-Host "says it isn't compatible, DaggerfallUnity-477M.apk), then start Daggerfall Unity 477M." -ForegroundColor Green
     Stop-Transcript | Out-Null
 } else {
-    Fail "The copy stopped before every file reached the RG477M; run this again (files already there are replaced)."
+    Fail "The copy stopped before every file reached the RG477M; run this again (it copies only what is missing)."
 }
