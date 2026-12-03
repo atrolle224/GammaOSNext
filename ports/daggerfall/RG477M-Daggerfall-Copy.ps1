@@ -18,7 +18,9 @@ param(
     [string]$Mods = "C:\Daggerfall477M\Daggerfall Unity mods\assets",
     [string]$Work = "C:\Daggerfall477M",
     # the 32-bit build runs every mod, if the device still runs 32-bit apps; the 64-bit one always runs
-    [string[]]$Apks = @(Get-ChildItem -Path $PSScriptRoot -Filter "DaggerfallUnity-477M*.apk" | Sort-Object Name | ForEach-Object Name)
+    # and OSRS Pad's updates, which go to Download the same way
+    [string[]]$Apks = @(Get-ChildItem -Path $PSScriptRoot -Include "DaggerfallUnity-477M*.apk", "OSRS-Pad-477M*.apk" -File -Recurse -Depth 0 |
+        Sort-Object Name | ForEach-Object Name)
 )
 
 $ErrorActionPreference = "Stop"
