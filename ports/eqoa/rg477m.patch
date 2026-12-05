@@ -1,5 +1,5 @@
 diff --git a/android/AndroidManifest.xml b/android/AndroidManifest.xml
-index 17dc576..0f4dc95 100644
+index 275384e9..24696f7d 100644
 --- a/android/AndroidManifest.xml
 +++ b/android/AndroidManifest.xml
 @@ -3,7 +3,7 @@
@@ -11,10 +11,10 @@ index 17dc576..0f4dc95 100644
  
      <!-- wgpu draws on Vulkan, or on OpenGL ES 3 where there is none -->
      <uses-feature android:glEsVersion="0x00030000" android:required="true" />
-@@ -11,10 +11,12 @@
-     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
-     <!-- the game's servers -->
-     <uses-permission android:name="android.permission.INTERNET" />
+@@ -14,10 +14,12 @@
+     <!-- its update: the APK the game downloads, handed to Android's installer
+          (EqoaActivity.installUpdate), which asks the player to confirm -->
+     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 +    <!-- RG477M: texture packs in Internal storage/EQOA/textures -->
 +    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
  
@@ -25,7 +25,7 @@ index 17dc576..0f4dc95 100644
          android:icon="@mipmap/ic_launcher"
          android:roundIcon="@mipmap/ic_launcher"
          android:hasCode="true"
-@@ -28,7 +30,7 @@
+@@ -31,7 +33,7 @@
               itself (its window resized), never by the activity made again:
               the game's event loop is made once a process -->
          <activity
@@ -35,21 +35,18 @@ index 17dc576..0f4dc95 100644
              android:launchMode="singleTask"
              android:screenOrientation="sensorLandscape"
 diff --git a/android/java/io/github/dabdavis/eqoa/EqoaActivity.java b/android/java/io/github/dabdavis/eqoa/EqoaActivity.java
-index 1d0cfd6..47e4bea 100644
+index b6947e78..2e19afce 100644
 --- a/android/java/io/github/dabdavis/eqoa/EqoaActivity.java
 +++ b/android/java/io/github/dabdavis/eqoa/EqoaActivity.java
-@@ -9,8 +9,10 @@ import android.hardware.input.InputManager;
+@@ -14,6 +14,7 @@ import android.hardware.input.InputManager;
  import android.net.Uri;
  import android.os.Build;
  import android.os.Bundle;
 +import android.os.Environment;
  import android.os.ParcelFileDescriptor;
  import android.provider.OpenableColumns;
-+import android.provider.Settings;
- import android.system.Os;
- import android.text.Editable;
- import android.text.InputType;
-@@ -109,6 +111,7 @@ public class EqoaActivity extends NativeActivity {
+ import android.provider.Settings;
+@@ -134,6 +135,7 @@ public class EqoaActivity extends NativeActivity {
              }
              trace = "1".equals(String.valueOf(extras.get("EQOA_INPUT_TRACE")));
          }
@@ -57,8 +54,8 @@ index 1d0cfd6..47e4bea 100644
          // the disc played last time, opened again for the game ($EQOA_ISO)
          openKeptDisc();
          super.onCreate(state);
-@@ -121,6 +124,49 @@ public class EqoaActivity extends NativeActivity {
-         immersive();
+@@ -147,6 +149,49 @@ public class EqoaActivity extends NativeActivity {
+         watchInstalls();
      }
  
 +    /**
@@ -107,7 +104,7 @@ index 1d0cfd6..47e4bea 100644
      /**
       * How much of the window's bottom the device's keyboard covers, told to
       * the game as it changes: the game draws above it (android.rs), as a
-@@ -248,7 +294,10 @@ public class EqoaActivity extends NativeActivity {
+@@ -275,7 +320,10 @@ public class EqoaActivity extends NativeActivity {
      }
  
      private static boolean fromPad(InputEvent e) {
@@ -119,7 +116,7 @@ index 1d0cfd6..47e4bea 100644
          return (s & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD || (s & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
      }
  
-@@ -312,6 +361,10 @@ public class EqoaActivity extends NativeActivity {
+@@ -339,6 +387,10 @@ public class EqoaActivity extends NativeActivity {
              return;
          }
          boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
@@ -131,63 +128,63 @@ index 1d0cfd6..47e4bea 100644
          if (fromPad(e) && (KeyEvent.isGamepadButton(code) || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
                  || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) {
 diff --git a/crates/eqoa/src/options.rs b/crates/eqoa/src/options.rs
-index 1a7f1d3..8f41490 100644
+index 53d8aa08..314d9d68 100644
 --- a/crates/eqoa/src/options.rs
 +++ b/crates/eqoa/src/options.rs
-@@ -909,6 +909,8 @@ impl WndOptions {
+@@ -1218,6 +1218,8 @@ impl WndOptions {
                      // Sun Shadows: cast or not from the next frame, with
                      // Dynamic Lighting on (`viewer`, `render::sunshadow`)
                      53 => c.sun_shadows = !c.sun_shadows,
 +                    // CRT: from the next frame (`render::scale`)
-+                    87 => c.crt = !c.crt,
++                    CRT => c.crt = !c.crt,
                      // Light Shadows: cast or not from the next frame, with
                      // Dynamic Lighting on (`viewer`, `render::lightshadow`)
                      56 => c.light_shadows = !c.light_shadows,
-@@ -1570,7 +1572,7 @@ const CENTER: [i32; 2] = [320, 246];
- /// Extended's rows, by the item each changes (`change`), and their labels.
- /// A row is drawn by its item (`value_text`, or `slider_at` for a slider)
- /// and shown on the page of the category that lists it (`CATEGORIES`).
--const EXTENDED_ITEMS: [(i32, &str); 70] = [
-+const EXTENDED_ITEMS: [(i32, &str); 71] = [
-     (12, "Level of Detail"),
-     (13, "Brightness"),
-     (14, "Frame Rate"),
-@@ -1641,6 +1643,7 @@ const EXTENDED_ITEMS: [(i32, &str); 70] = [
-     (84, "Loading Tips"),
-     (85, "Quest Markers"),
-     (86, "Power Bars"),
-+    (87, "CRT"),
+@@ -2174,6 +2176,8 @@ const MACROS_PAGE: &str = "Macros";
+ const MENU: [i32; 7] = [773, 778, 800, -1, -2, -3, 482];
+ // Row zero of the frame was the top margin. Keep the game's menu and page IDs.
+ const MODE_ROW: i32 = -1;
++/// CRT's item (RG477M build).
++const CRT: i32 = 477;
+ const MODE_PC_HIT: i32 = 400;
+ const MODE_PAD_HIT: i32 = 401;
+ 
+@@ -2354,6 +2358,7 @@ const EXTENDED_ITEMS: &[(i32, &str)] = &[
+     (crate::numsize::ITEMS[3], crate::numsize::LABELS[3]),
+     (AUTO_HEAL_GROUP, "Auto-Cast Group Heals"),
+     (AUTO_TARGET_SWAP, "Auto Target Swap"),
++    (CRT, "CRT"),
  ];
  
- /// Slow When Not Focused's item (the GM Jibrish's petition 1634; natively:
-@@ -1769,7 +1772,7 @@ fn lone_category(g: usize) -> Option<usize> {
+ /// What a page says beside Back while a row the server turns off is chosen
+@@ -2760,7 +2765,7 @@ fn lone_category(g: usize) -> Option<usize> {
  /// HUD when Render Scale came (2026-10-27); Loading Screens to Other's
  /// General (2026-11-11).
  #[cfg(not(target_arch = "wasm32"))]
--const VIDEO: &[i32] = &[33, 13, 14, 26, 39];
-+const VIDEO: &[i32] = &[33, 13, 14, 26, 39, 87];
+-const VIDEO: &[i32] = &[33, 13, 14, 26, 39, FIELD_OF_VIEW];
++const VIDEO: &[i32] = &[33, 13, 14, 26, 39, FIELD_OF_VIEW, CRT];
  #[cfg(target_arch = "wasm32")]
- const VIDEO: &[i32] = &[13, 14, 26, 39];
+ const VIDEO: &[i32] = &[13, 14, SHOW_FPS, 26, 39, FIELD_OF_VIEW];
  
-@@ -1900,6 +1903,7 @@ fn value_text(vui: &Vui, item: i32) -> Option<Vec<u16>> {
-         46 => on_off(c.shadows),
+@@ -2952,6 +2957,7 @@ fn value_text(vui: &Vui, item: i32) -> Option<Vec<u16>> {
+         FEET_ON_SLOPES => on_off(c.feet_on_slopes),
          47 => wide(if c.ps2_fog { "PS2" } else { "Exact" }),
          53 => on_off(c.sun_shadows),
-+        87 => on_off(c.crt),
++        CRT => on_off(c.crt),
          56 => on_off(c.light_shadows),
          54 => on_off(c.ambient_occlusion),
          63 => wide(if c.ps2_particles { "PS2" } else { "Exact" }),
-@@ -3076,7 +3080,7 @@ mod tests {
+@@ -4952,7 +4958,7 @@ mod tests {
          assert_eq!(
              of(0),
              vec![
--                ("Video", vec!["Display", "Brightness", "Frame Rate", "VSync", "Render Scale"]),
-+                ("Video", vec!["Display", "Brightness", "Frame Rate", "VSync", "Render Scale", "CRT"]),
+-                ("Video", vec!["Display", "Brightness", "Frame Rate", "VSync", "Render Scale", "Field of View"]),
++                ("Video", vec!["Display", "Brightness", "Frame Rate", "VSync", "Render Scale", "Field of View", "CRT"]),
                  ("World", vec!["Fog", "Mipmaps", "Flora", "Environment", "Ground Fog", "Art"]),
                  ("Lighting", vec!["Dynamic Lighting", "Sun Shadows", "Light Shadows", "Shadow Distance", "Ambient Occlusion", "Particles"]),
-                 ("Characters", vec!["Level of Detail", "NPC/PC Display", "NPC/PC Distance", "Shadows"]),
+                 ("Characters", vec!["Level of Detail", "NPC/PC Display", "NPC/PC Distance", "Shadows", "Feet on Slopes"]),
 diff --git a/crates/eqoa/src/patcher/native.rs b/crates/eqoa/src/patcher/native.rs
-index 57d4420..deb7b56 100644
+index 57d44201..deb7b561 100644
 --- a/crates/eqoa/src/patcher/native.rs
 +++ b/crates/eqoa/src/patcher/native.rs
 @@ -15,7 +15,7 @@ pub struct Tcp;
@@ -200,7 +197,7 @@ index 57d4420..deb7b56 100644
          // sceInetSend: the PS2 does not look at the result
          let _ = s.write_all(request);
 diff --git a/crates/eqoa/src/pregame/link.rs b/crates/eqoa/src/pregame/link.rs
-index f20bd4d..0d93dce 100644
+index f20bd4d4..0d93dce5 100644
 --- a/crates/eqoa/src/pregame/link.rs
 +++ b/crates/eqoa/src/pregame/link.rs
 @@ -262,7 +262,7 @@ mod native {
@@ -213,219 +210,160 @@ index f20bd4d..0d93dce 100644
                      let _ = tx_in.send(Got::Failed(format!("{host}: no address")));
                      return;
 diff --git a/crates/eqoa/src/pregame/setup/netsetup.rs b/crates/eqoa/src/pregame/setup/netsetup.rs
-index 338557c..7b3f684 100644
+index 99b8cbe1..dfd078bb 100644
 --- a/crates/eqoa/src/pregame/setup/netsetup.rs
 +++ b/crates/eqoa/src/pregame/setup/netsetup.rs
-@@ -28,6 +28,13 @@ const HINT: &str = "A host name or an IPv4 address";
+@@ -19,8 +19,8 @@
+ //!
+ //! Under the address, a second row is always there, whatever the address is
+ //! (the owner, 2026-11-15: "add a eqoaclassic.com preset always available"):
+-//! X on it (Enter, a click, a tap) keeps [`DEFAULT_SERVER`] and closes the
+-//! page as Done does. Up and down move between the two rows, the game's tick
++//! Left and Right step its servers; X on it (Enter, a click, a tap) keeps the
++//! one shown and closes the page as Done does. Up and down move between the two rows, the game's tick
+ //! beside the one chosen.
+ 
+ use crate::editbox::{EditBox, EditUp};
+@@ -34,8 +34,17 @@ const SERVER: &str = "Server";
+ const HINT: &str = "A host name or an IPv4 address";
  const BAD: &str = "That is not a server address. Enter a host name (eqoa.example.com) or an IPv4 address (192.0.2.10), or leave it blank for none.";
  const NONE: &str = "(none)";
- 
-+/// RG477M: the servers to pick from (Left/Right on the Preset row). EQOAEmu's is
-+/// the patch name, which `net::addr::internal` sends to its server as its guide does.
+-/// The preset row's words (eqoaclassic.com, [`DEFAULT_SERVER`]).
+-const PRESET: &str = "Use eqoaclassic.com";
++/// RG477M: the preset row steps through these (Left/Right); X keeps the one
++/// shown. EQOAEmu's is the patch name, which `net::addr::internal` sends to
++/// its server as its guide does.
 +const PRESET: &str = "Preset";
-+const PRESETS: [(&str, Option<&str>); 3] = [("eqoaclassic.com", Some("eqoaclassic.com")), ("Sandstorm", Some("eqoa.live")), ("EQOAEmu", Some("patch.everquestonlineadventures.com"))];
++const PRESETS: [(&str, &str); 3] = [("Sandstorm", "eqoa.live"), ("eqoaclassic.com", "eqoaclassic.com"), ("EQOAEmu", "patch.everquestonlineadventures.com")];
 +const CUSTOM: &str = "Custom";
-+const EMU_TITLE: &str = "EQOAEmu server";
-+
- /// The longest address the edit box takes (the terminator counts).
- const MAX_LEN: usize = 64;
- 
-@@ -63,6 +70,7 @@ pub enum NetUp {
- const ROW: i32 = 0;
- const SELECT: i32 = 1;
- const BACK: i32 = 2;
-+const PRESET_ROW: i32 = 3;
- 
- #[derive(Default)]
- pub struct NetSetup {
-@@ -73,6 +81,15 @@ pub struct NetSetup {
-     hits: Hits,
-     /// the address shown
-     pub address: String,
-+    /// the row chosen: 0 the server, 1 the preset
-+    sel: i32,
-+    /// the edit box is on the EMU beta's address
-+    editing_emu: bool,
-+}
 +
 +/// The preset `address` is, if one.
 +fn preset_of(address: &str) -> Option<usize> {
-+    PRESETS.iter().position(|&(_, host)| host.map(str::to_string).or_else(crate::settings::emu_beta).is_some_and(|h| h.eq_ignore_ascii_case(address)))
- }
++    PRESETS.iter().position(|&(_, host)| host.eq_ignore_ascii_case(address))
++}
  
- impl NetSetup {
-@@ -81,7 +98,9 @@ impl NetSetup {
-     pub fn open(&mut self, vui: &Vui, r: &dyn Layout, current: Option<&str>) {
-         self.address = current.unwrap_or("").to_string();
-         self.window.close(true);
--        self.window.init(vui, r, [320, 246], 440, 5, 0);
-+        self.window.init(vui, r, [320, 246], 440, 6, 0);
-+        self.sel = 1;
-+        self.editing_emu = false;
-         self.window.set_title(Some(&wide(vui.words.get(1635, vui.language))));
-         self.window.open(false);
-         self.editing = false;
-@@ -96,7 +115,7 @@ impl NetSetup {
-         e.set_max_length(MAX_LEN);
-         e.set_center([320, 300]);
-         e.set_text(&wide(&self.address));
--        e.title = wide(SERVER);
-+        e.title = wide(if self.editing_emu { EMU_TITLE } else { SERVER });
-         e.purpose = 0;
-         e.focus(now);
-         self.editing = true;
-@@ -117,17 +136,44 @@ impl NetSetup {
-                         self.message.setup(vui, r, &wide(vui.words.get(767, vui.language)), &wide(BAD), PROMPT_OK, [320, 246], 400);
-                         return NetUp::None;
-                     }
-+                    if std::mem::take(&mut self.editing_emu) && !typed.is_empty() {
-+                        let _ = crate::settings::set_emu_beta(&typed);
-+                    }
-                     self.address = typed.clone();
-                     return NetUp::Kept((!typed.is_empty()).then_some(typed));
+ /// The longest address the edit box takes (the terminator counts).
+ const MAX_LEN: usize = 64;
+@@ -162,10 +171,21 @@ impl NetSetup {
+                     cues.push(9);
                  }
--                EditUp::Cancel => self.editing = false,
-+                EditUp::Cancel => {
-+                    self.editing = false;
-+                    self.editing_emu = false;
-+                }
-                 EditUp::None => {}
              }
-             return NetUp::None;
-         }
-         match k {
-+            19 | 20 | key::UP | key::DOWN => {
-+                cues.push(11);
-+                self.sel ^= 1;
-+            }
 +            17 | 18 | key::LEFT | key::RIGHT if self.sel == 1 => {
 +                cues.push(11);
-+                let n = PRESETS.len() as i32;
-+                let step = if k == 17 || k == key::LEFT { n - 1 } else { 1 };
-+                let next = preset_of(&self.address).map_or(0, |i| (i as i32 + step) % n) as usize;
-+                self.address = PRESETS[next].1.map(str::to_string).or_else(crate::settings::emu_beta).unwrap_or_default();
-+                if self.address.is_empty() {
-+                    // the EMU beta with no address yet: type it
-+                    self.editing_emu = true;
-+                    self.begin_edit(now);
-+                }
++                let n = PRESETS.len();
++                let next = match preset_of(&self.address) {
++                    Some(i) if k == 17 || k == key::LEFT => (i + n - 1) % n,
++                    Some(i) => (i + 1) % n,
++                    None => 0,
++                };
++                self.address = PRESETS[next].1.to_string();
 +            }
-+            13 | key::CROSS if self.sel == 1 && !self.address.is_empty() => {
-+                cues.push(15);
-+                return NetUp::Kept(Some(self.address.clone()));
-+            }
+             13 | key::CROSS if self.sel == 1 => {
+                 cues.push(15);
+-                self.address = DEFAULT_SERVER.to_string();
+-                return NetUp::Kept(Some(DEFAULT_SERVER.to_string()));
++                let host = preset_of(&self.address).map_or(DEFAULT_SERVER, |i| PRESETS[i].1);
++                self.address = host.to_string();
++                return NetUp::Kept(Some(host.to_string()));
+             }
              13 | key::CROSS => {
                  cues.push(15);
-+                self.editing_emu = preset_of(&self.address) == Some(2);
-                 self.begin_edit(now);
-             }
-             27 | key::TRIANGLE => {
-@@ -156,7 +202,7 @@ impl NetSetup {
-         let width = self.window.size[0];
-         let c = UI_COLORS[1];
-         self.window.text_box(vui, r, &wide(SERVER), 40, 1, 90, 1, c, 0);
--        self.window.tick_r(vui, r, 36, 1, true);
-+        self.window.tick_r(vui, r, 36, if self.sel == 0 { 1 } else { 3 }, true);
-         let shown = if self.address.is_empty() { NONE } else { &self.address };
-         // the value in its frame, cut with an ellipsis when it is long
-         let (vx, vw) = (140, width - 140 - 40);
-@@ -164,13 +210,18 @@ impl NetSetup {
+@@ -204,7 +224,10 @@ impl NetSetup {
+         self.window.draw_frame(vui, r, vx, 1, vw, 1, 64);
          self.window.text_box(vui, r, &wide(shown), vx, 1, vw, 1, UI_COLORS[0], 2);
          self.window.text_box(vui, r, &wide(HINT), 40, 2, width - 80, 1, UI_COLORS[2], 0);
-         let w = |id: i32| vui.words.get(id, vui.language).to_string();
+-        self.window.text_box(vui, r, &wide(PRESET), 40, 3, width - 80, 1, c, 0);
 +        let preset = preset_of(&self.address).map_or(CUSTOM, |i| PRESETS[i].0);
 +        self.window.text_box(vui, r, &wide(PRESET), 40, 3, 90, 1, c, 0);
 +        self.window.draw_frame(vui, r, vx, 3, vw, 1, 64);
 +        self.window.text_box(vui, r, &wide(&format!("<  {preset}  >")), vx, 3, vw, 1, UI_COLORS[0], 2);
+         let w = |id: i32| vui.words.get(id, vui.language).to_string();
          let legend = wide(&format!("|x {}   |t {}", w(212), w(750)));
--        self.window.text(vui, r, &legend, 40, 4, UI_COLORS[0], 0);
-+        self.window.text(vui, r, &legend, 40, 5, UI_COLORS[0], 0);
-         self.hits.clear();
-         self.hits.push(rows_rect(&self.window, vui, r, 40, 1, width - 80, 1), ROW);
-+        self.hits.push(rows_rect(&self.window, vui, r, 40, 3, width - 80, 1), PRESET_ROW);
-         let half = (width - 80) / 2;
--        self.hits.push(rows_rect(&self.window, vui, r, 40, 4, half, 1), SELECT);
--        let mut back = rows_rect(&self.window, vui, r, 40 + half, 4, half, 1);
-+        self.hits.push(rows_rect(&self.window, vui, r, 40, 5, half, 1), SELECT);
-+        let mut back = rows_rect(&self.window, vui, r, 40 + half, 5, half, 1);
-         back[0] = self.window.top_left()[0] + 40 + half;
-         self.hits.push(back, BACK);
-         if self.editing {
-@@ -191,6 +242,9 @@ impl NetSetup {
-             return self.edit.point(p).flatten().into_iter().collect();
-         }
-         match self.hits.at(p) {
-+            Some(ROW) if self.sel == 1 => vec![key::UP, key::CROSS],
-+            Some(PRESET_ROW) if self.sel == 0 => vec![key::DOWN],
-+            Some(PRESET_ROW) => vec![key::RIGHT],
-             Some(ROW | SELECT) => vec![key::CROSS],
+         self.window.text(vui, r, &legend, 40, LEGEND, UI_COLORS[0], 0);
+@@ -238,9 +261,10 @@ impl NetSetup {
+                 self.sel = 0;
+                 vec![key::CROSS]
+             }
++            Some(PRESET_ROW) if self.sel == 1 => vec![key::RIGHT],
+             Some(PRESET_ROW) => {
+                 self.sel = 1;
+-                vec![key::CROSS]
++                Vec::new()
+             }
+             Some(SELECT) => vec![key::CROSS],
              Some(BACK) => vec![key::TRIANGLE],
-             _ => Vec::new(),
-@@ -217,6 +271,7 @@ mod tests {
-         let (v, r) = (vui(), NullRaster);
-         let mut n = NetSetup::default();
-         n.open(&v, &r, Some("192.0.2.1"));
-+        n.sel = 0;
-         (n, v, r)
+@@ -337,38 +361,30 @@ mod tests {
      }
  
-@@ -263,6 +318,7 @@ mod tests {
-         for cancel in [27, key::TRIANGLE] {
-             let (mut m, v, mut r) = page();
-             m.key(&v, &mut r, key::CROSS, 0, &mut cues);
-+            assert!(m.editing);
-             m.key(&v, &mut r, b'x' as i32, 0, &mut cues);
-             assert_eq!(m.key(&v, &mut r, cancel, 0, &mut cues), NetUp::None);
-             assert!(!m.editing);
-@@ -270,6 +326,25 @@ mod tests {
-         }
-     }
- 
-+    /// RG477M: Right on the Preset row steps eqoaclassic.com, Sandstorm, then
-+    /// the EMU beta, whose address is asked for while none is kept; X keeps
-+    /// the one shown. The control: Right on the server row changes nothing.
-+    #[test]
-+    fn presets_step_and_x_keeps_one() {
-+        let (mut n, v, mut r) = page();
-+        let mut cues = Vec::new();
-+        n.key(&v, &mut r, key::RIGHT, 0, &mut cues);
-+        assert_eq!(n.address, "192.0.2.1", "the server row has no presets");
+     /// The preset row keeps eqoaclassic.com and closes the page (`Kept`),
+-    /// whatever the address was: another, eqoaclassic.com itself, or none;
+-    /// by X, Enter, or a pointer on it. The control: X on the address row
+-    /// still opens the edit box, keeping nothing.
++    /// RG477M: X on the preset keeps the one shown (Sandstorm when the
++    /// address is none of them); Right and Left step through them. The
++    /// control: X on the address row still opens the edit box.
+     #[test]
+-    fn the_preset_keeps_eqoaclassic_from_any_server() {
++    fn the_preset_row_steps_and_keeps_one() {
+         let (v, mut r) = (vui(), NullRaster);
+         let mut cues = Vec::new();
+-        for current in [Some("192.0.2.1"), Some(DEFAULT_SERVER), Some(""), None, Some("eqoa.example.com")] {
+-            for pick in [key::CROSS, 13] {
+-                let mut n = NetSetup::default();
+-                n.open(&v, &r, current);
+-                n.draw(&v, &mut r, 0, &mut Vec::new());
+-                assert_eq!(n.key(&v, &mut r, key::DOWN, 0, &mut cues), NetUp::None);
+-                assert_eq!(n.sel, 1, "down: the preset");
+-                assert_eq!(n.key(&v, &mut r, pick, 0, &mut cues), NetUp::Kept(Some("eqoaclassic.com".into())), "{current:?}");
+-                assert!(!n.editing, "no edit box");
+-                assert_eq!(n.address, "eqoaclassic.com");
+-            }
+-            // a pointer on the preset row chooses it and presses X
+-            let mut n = NetSetup::default();
+-            n.open(&v, &r, current);
+-            n.draw(&v, &mut r, 0, &mut Vec::new());
+-            let preset = rows_rect(&n.window, &v, &r, 140, 3, 100, 1);
+-            assert_eq!(n.point(mid(preset)), vec![key::CROSS]);
+-            assert_eq!(n.sel, 1);
+-            assert_eq!(n.key(&v, &mut r, key::CROSS, 0, &mut cues), NetUp::Kept(Some(DEFAULT_SERVER.into())));
+-        }
+-        // the control: the address row as ever
++        let mut n = NetSetup::default();
++        n.open(&v, &r, Some("192.0.2.1"));
++        n.key(&v, &mut r, key::DOWN, 0, &mut cues);
++        assert_eq!(n.key(&v, &mut r, key::CROSS, 0, &mut cues), NetUp::Kept(Some(DEFAULT_SERVER.into())));
++        n.open(&v, &r, Some("192.0.2.1"));
 +        n.key(&v, &mut r, key::DOWN, 0, &mut cues);
 +        n.key(&v, &mut r, key::RIGHT, 0, &mut cues);
-+        assert_eq!(n.address, "eqoaclassic.com");
-+        n.key(&v, &mut r, key::RIGHT, 0, &mut cues);
 +        assert_eq!(n.address, "eqoa.live");
-+        assert_eq!(n.key(&v, &mut r, key::CROSS, 0, &mut cues), NetUp::Kept(Some("eqoa.live".into())));
-+        n.key(&v, &mut r, key::LEFT, 0, &mut cues);
++        n.key(&v, &mut r, key::RIGHT, 0, &mut cues);
 +        assert_eq!(n.address, "eqoaclassic.com");
-+    }
-+
-     /// A pointer: the row opens the edit box (X), Back closes (Triangle).
-     #[test]
-     fn a_pointer_opens_the_row_and_goes_back() {
-@@ -278,7 +353,7 @@ mod tests {
-         let row = rows_rect(&n.window, &v, &r, 140, 1, 100, 1);
-         assert_eq!(n.point(mid(row)), vec![key::CROSS]);
-         let w = n.window.size[0];
--        let back = rows_rect(&n.window, &v, &r, 40 + (w - 80) / 2 + 30, 4, 40, 1);
-+        let back = rows_rect(&n.window, &v, &r, 40 + (w - 80) / 2 + 30, 5, 40, 1);
-         assert_eq!(n.point(mid(back)), vec![key::TRIANGLE]);
-         // the control: without the hit notes, nothing
-         n.hits.clear();
++        n.key(&v, &mut r, key::LEFT, 0, &mut cues);
++        assert_eq!(n.address, "eqoa.live");
++        n.key(&v, &mut r, key::LEFT, 0, &mut cues);
++        assert_eq!(n.key(&v, &mut r, key::CROSS, 0, &mut cues), NetUp::Kept(Some("patch.everquestonlineadventures.com".into())));
+         let (mut n, v, mut r) = page();
+         assert_eq!(n.key(&v, &mut r, key::CROSS, 0, &mut cues), NetUp::None);
+-        assert!(n.editing, "X on the address: the edit box");
+-        assert_eq!(n.address, "192.0.2.1");
++        assert!(n.editing);
+     }
+ 
+     /// Up and down move between the address and the preset, the ends
 diff --git a/crates/eqoa/src/settings.rs b/crates/eqoa/src/settings.rs
-index 628939a..e8d8e99 100644
+index c36aabe6..82b6bffb 100644
 --- a/crates/eqoa/src/settings.rs
 +++ b/crates/eqoa/src/settings.rs
-@@ -533,7 +533,7 @@ const SERVER_FILE: &str = "server.opt";
- /// client. apk users reporting they cannot login"): natively alone, as a page
- /// is told its own (`web`'s `server` option) and another site's page must not
- /// be sent here.
+@@ -676,7 +676,7 @@ pub fn foliage_distance_drawn(c: &ClientOptions) -> u16 {
+     c.foliage_distance.clamp(vi::flora::DISTANCE_RETAIL, foliage_distance_most())
+ }
+ 
 -pub const DEFAULT_SERVER: &str = "eqoaclassic.com";
 +pub const DEFAULT_SERVER: &str = "eqoa.live";
  
  /// The server the title's Network Setup keeps (`server.opt`: the address
  /// alone, a host name or IPv4 address), if one was set; a blank one kept is
-@@ -556,6 +556,18 @@ pub fn set_server(s: &str) -> Result<(), String> {
+@@ -699,6 +699,18 @@ pub fn set_server(s: &str) -> Result<(), String> {
      store::write(SERVER_FILE, s.trim().as_bytes())
  }
  
@@ -444,7 +382,7 @@ index 628939a..e8d8e99 100644
  // ---- the client's own: the disc image, as the player picked it (natively) --------
  
  const DISC_FILE: &str = "disc.opt";
-@@ -1099,6 +1111,10 @@ pub struct ClientOptions {
+@@ -1651,6 +1663,10 @@ pub struct ClientOptions {
      /// shadows that move with the time of day (`render::sunshadow`); off, the
      /// sun lights through everything, as the PS2's. Off by default.
      pub sun_shadows: bool,
@@ -455,15 +393,15 @@ index 628939a..e8d8e99 100644
      /// Light Shadows (Extended > Lighting, 2026-11-09, the user's "sun
      /// shadows lets make all light sources act similar"): on, and with
      /// Dynamic Lighting on, the fires', the personal light's and the spells'
-@@ -1316,6 +1332,7 @@ impl Default for ClientOptions {
+@@ -2030,6 +2046,7 @@ impl Default for ClientOptions {
              ps2_particles: true,
              ambient_occlusion: false,
              sun_shadows: false,
 +            crt: cfg!(target_os = "android"),
              light_shadows: false,
              shadow_distance: SHADOW_DISTANCE_GAME,
-             dynamic_lighting: false,
-@@ -1497,6 +1514,9 @@ impl ClientOptions {
+             fov: FOV_GAME,
+@@ -2461,6 +2478,9 @@ impl ClientOptions {
          if self.ambient_occlusion {
              s.push_str("ambient_occlusion=on\n");
          }
@@ -473,7 +411,7 @@ index 628939a..e8d8e99 100644
          // Sun Shadows only when on
          if self.sun_shadows {
              s.push_str("sun_shadows=on\n");
-@@ -1655,6 +1675,8 @@ impl ClientOptions {
+@@ -2855,6 +2875,8 @@ impl ClientOptions {
                  ("particles", "exact") => c.ps2_particles = false,
                  ("ambient_occlusion", "on") => c.ambient_occlusion = true,
                  ("ambient_occlusion", "off") => c.ambient_occlusion = false,
@@ -483,10 +421,10 @@ index 628939a..e8d8e99 100644
                  ("sun_shadows", "off") => c.sun_shadows = false,
                  ("light_shadows", "on") => c.light_shadows = true,
 diff --git a/crates/eqoa/src/texpack.rs b/crates/eqoa/src/texpack.rs
-index cc5addd..745aac1 100644
+index 553810eb..aefd7763 100644
 --- a/crates/eqoa/src/texpack.rs
 +++ b/crates/eqoa/src/texpack.rs
-@@ -266,7 +266,12 @@ pub fn place() -> Option<Place> {
+@@ -267,7 +267,12 @@ pub fn place() -> Option<Place> {
      {
          return Some(p.clone());
      }
@@ -501,10 +439,10 @@ index cc5addd..745aac1 100644
      if let Some(from) = &p.moved {
          crate::say(&format!("textures: {} moved to {}, beside the program", from.display(), p.dir.display()));
 diff --git a/crates/eqoa/src/viewer.rs b/crates/eqoa/src/viewer.rs
-index 29c74b3..ebafbd0 100644
+index 3cbe71b2..32f19563 100644
 --- a/crates/eqoa/src/viewer.rs
 +++ b/crates/eqoa/src/viewer.rs
-@@ -1397,6 +1397,7 @@ pub fn shot_with(
+@@ -1533,6 +1533,7 @@ pub fn shot_with(
      // under `$EQOA_CONFIG` for a shot)
      renderer.curve.set(crate::settings::curve(crate::settings::client().brightness));
      renderer.scale.set(crate::settings::client().render_scale as u32);
@@ -512,7 +450,7 @@ index 29c74b3..ebafbd0 100644
      render::ui::set_text_filter(crate::settings::client().text);
      render::ui::set_hud_filter(crate::settings::client().hud);
      render::set_mipmaps(crate::settings::client().mipmaps);
-@@ -1604,7 +1605,11 @@ fn touch_first() -> bool {
+@@ -1781,7 +1782,11 @@ fn touch_first() -> bool {
      if crate::web::touch_first() {
          return true;
      }
@@ -525,7 +463,7 @@ index 29c74b3..ebafbd0 100644
  }
  
  /// A key as the keyboard's dispatch takes it (`App::keyboard`): what it reads
-@@ -3732,6 +3737,7 @@ impl App {
+@@ -4367,6 +4372,7 @@ impl App {
          render::ui::set_hud_filter(crate::settings::client().hud);
          render::set_mipmaps(crate::settings::client().mipmaps);
          g.renderer.scale.set(crate::settings::client().render_scale as u32);
@@ -533,16 +471,16 @@ index 29c74b3..ebafbd0 100644
          let f = g.renderer.scale.targets(&g.device, &target, &g.depth, size);
          // the frame cleared black (`SetClearColor(0, 0, 0, 1)`), with CLIENT's
          // loading screen's gears in its corner while it is up
-@@ -6481,6 +6487,7 @@ impl App {
-                 render::ui::set_hud_filter(crate::settings::client().hud);
-                 render::set_mipmaps(crate::settings::client().mipmaps);
+@@ -7494,6 +7500,7 @@ impl App {
+                 // texture made (`render::packmem`)
+                 render::set_pack_memory(u64::from(crate::settings::client().pack_memory));
                  g.renderer.scale.set(crate::settings::client().render_scale as u32);
 +                g.renderer.scale.set_crt(crate::settings::client().crt);
                  let f = g.renderer.scale.targets(&g.device, &target, &g.depth, (g.config.width, g.config.height));
                  // the ground fog a PS2 frame keeps reads the frame: a target
                  // that cannot be copied (a page's canvas) draws the scene in
 diff --git a/crates/net/src/addr.rs b/crates/net/src/addr.rs
-index 4cf0db4..20aafa8 100644
+index 4cf0db4a..20aafa87 100644
 --- a/crates/net/src/addr.rs
 +++ b/crates/net/src/addr.rs
 @@ -24,9 +24,18 @@ pub fn pick(addrs: impl IntoIterator<Item = SocketAddr>) -> Option<SocketAddr> {
@@ -566,7 +504,7 @@ index 4cf0db4..20aafa8 100644
  
  /// How a session reaches IPv4 addresses from an IPv6 address alone: the
 diff --git a/crates/render/src/scale.rs b/crates/render/src/scale.rs
-index 51a1e83..8c8f4d5 100644
+index 51a1e83d..8c8f4d5a 100644
 --- a/crates/render/src/scale.rs
 +++ b/crates/render/src/scale.rs
 @@ -55,6 +55,8 @@ pub struct Scale {
@@ -659,7 +597,7 @@ index 51a1e83..8c8f4d5 100644
  }
  
 diff --git a/crates/render/src/scale.wgsl b/crates/render/src/scale.wgsl
-index 3f3a541..76ca20c 100644
+index 3f3a5411..76ca20c8 100644
 --- a/crates/render/src/scale.wgsl
 +++ b/crates/render/src/scale.wgsl
 @@ -5,7 +5,7 @@
