@@ -53,12 +53,12 @@ const ago = t => { const d = Math.floor((Date.now() - t) / DAY); return d <= 0 ?
 
 // A series is played in order: only its first game not yet finished or dropped comes up.
 const settled = g => { const s = status(key(g)); return s === "done" || s === "drop"; };
-const nextInSeries = g => !g[8] || series.get(g[8]).find(x => !settled(x)) === g;
+const nextInSeries = g => !g[8] || g[12] || series.get(g[8]).find(x => !settled(x)) === g;
 // The game a series is entered by also counts the series' best: an older first game is where
 // a great later one starts.
 const best = new Map();
 series.forEach((l, n) => best.set(n, Math.max(...l.map(x => x[2] ?? 0))));
-const rank = g => g[8] && g[2] != null ? Math.max(g[2], (g[2] + best.get(g[8])) / 2) : g[2];
+const rank = g => g[8] && !g[12] && g[2] != null ? Math.max(g[2], (g[2] + best.get(g[8])) / 2) : g[2];
 // Candidates: scored, untouched, next in their series.
 function candidates(f) {
   return GAMES.filter(g => g[2] != null && !status(key(g)) && nextInSeries(g)
@@ -70,7 +70,7 @@ function candidates(f) {
 function weight(g) {
   const y = +g[6] || 2005;
   const age = 1 + Math.max(0, Math.min(2010 - y, 25)) / 25;
-  const first = g[8] && g[9] === 1 ? 1.5 : 1;
+  const first = g[8] && !g[12] && g[9] === 1 ? 1.5 : 1;
   const sure = g[3] === "p" ? 0.4 : g[3] === "P" ? 0.85 : 1;
   return Math.pow(Math.max(rank(g) - 60, 1), 3) * age * first * sure;
 }
@@ -137,7 +137,7 @@ function viewPlan() {
   <li><b>Two games at a time.</b> One long Main game (over 12 hours) and one short Side game (under 12). Play the Side game when you have 20 minutes or need a break from the Main.</li>
   <li><b>A shortlist of 10.</b> Up next holds at most ten. When a slot frees up, take the top of Up next instead of browsing the whole library.</li>
   <li><b>Best and oldest first.</b> The picks lean on the highest scores, and among them the older games: a classic you skip now only feels older later.</li>
-  <li><b>Series in order.</b> In a series (Zelda, Resident Evil, Final Fantasy...) only the next game you haven't played comes up, and first games get a push, whatever the system. Finish or drop one and the next takes its place.</li>
+  <li><b>Series in order.</b> In a series (Zelda, Resident Evil, Final Fantasy...) only the next game you haven't played comes up, and first games get a push, whatever the system. Every series game shows its place in the order (1st, #2...); loose brands like Star Wars or Madden show it too but can be played in any order. Finish or drop one and the next takes its place.</li>
   <li><b>Quit freely.</b> Not hooked after about an hour (short) or five hours (long)? Mark it Dropped. That's a decision, not a failure.</li>
   <li><b>Done means credits.</b> Main story finished counts as finished. No 100% unless you want it.</li>
   <li><b>Stuck choosing?</b> Press Y for three picks and take one within a minute.</li>
@@ -184,7 +184,7 @@ function openSheet(k) {
   const todo = before.filter(x => !settled(x));
   document.querySelector("#sheet .box").innerHTML = `<div class="row">${sc(g)}<span class="n big">${esc(g[1])}</span></div>
   <div class="muted">${NAMES[g[0]]} · ${esc(g[5] || "genre unknown")} · ${esc(g[6] || "")}${g[7] != null ? " · about " + g[7] + " h to finish" : ""}${g[2] != null ? " · score from " + SRC[g[3]] : ""}${s ? " · now: " + {next:"Up next", main:"Main game", side:"Side game", done:"Finished", drop:"Dropped"}[s] : ""}</div>
-  ${g[8] ? `<div class="series"><b>${esc(g[8])}</b>: game ${g[9]} of ${g[10]} in your library${g[9] === 1 ? ", where the series starts" : ""}.${todo.length ? ` Play ${esc(todo[0][1])} first.` : ""}</div>${before.length ? `<div class="lbl">Earlier in the series</div>${(before.length > 4 ? [before[0]].concat(before.slice(-3)) : before).map(link).join("")}` : ""}${after.length ? `<div class="lbl">Leads to</div>${after.slice(0, 4).map(link).join("")}` : ""}` : ""}
+  ${g[8] ? `<div class="series"><b>${esc(g[8])}</b>: game ${g[9]} of ${g[10]} in your library${g[9] === 1 ? ", where the series starts" : ""}.${todo.length && !g[12] ? ` Play ${esc(todo[0][1])} first.` : ""}</div>${before.length ? `<div class="lbl">Earlier in the series</div>${(before.length > 4 ? [before[0]].concat(before.slice(-3)) : before).map(link).join("")}` : ""}${after.length ? `<div class="lbl">Leads to</div>${after.slice(0, 4).map(link).join("")}` : ""}` : ""}
   ${s !== "main" ? act("main", "Play as Main game") : ""}${s !== "side" ? act("side", "Play as Side game") : ""}
   ${s !== "next" ? act("next", "Add to Up next") : act("top", "Move to top of Up next")}
   ${s === "main" || s === "side" ? act("done", "Finished it") + act("drop", "Drop it") : ""}
