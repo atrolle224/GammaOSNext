@@ -1,17 +1,32 @@
 "use strict";
-const NAMES = {GC:"GameCube",PS2:"PS2",N64:"N64",PSP:"PSP",XBOX:"Xbox",SNES:"SNES",GBA:"GBA"};
-const ORDER = ["PS2","GC","XBOX","N64","PSP","GBA","SNES"];
+const NAMES = {NES:"NES",SNES:"SNES",N64:"N64",GC:"GameCube",GBC:"GBC",GBA:"GBA",PS1:"PS1",PS2:"PS2",PSP:"PSP",XBOX:"Xbox",DC:"Dreamcast",PC:"Ports"};
+const ORDER = ["NES","SNES","N64","GC","GBC","GBA","PS1","PS2","PSP","XBOX","DC","PC"];
+const SRC = {M:"Metacritic", G:"GameRankings", C:"critics' average (IGN, GameSpot, Game Informer...)", P:"players (Backloggd, RAWG)", p:"players, few ratings"};
 const QUEUE_MAX = 10;
 const DAY = 86400000;
 
 const key = g => g[0] + "|" + g[1];
 const byKey = new Map(GAMES.map(g => [key(g), g]));
-// g[7]: HowLongToBeat's main story, hours
+// g: [system, name, score, source, user score, genre, year, hours (HowLongToBeat), series, place in it, games of it here, file's name]
+const series = new Map();
+GAMES.forEach(g => { if (g[8]) { if (!series.has(g[8])) series.set(g[8], []); series.get(g[8]).push(g); } });
+series.forEach(l => l.sort((a, b) => a[9] - b[9]));
 const len = g => g[7] == null ? "" : g[7] > 25 ? "L" : g[7] > 12 ? "M" : "S";
 
 let st = {s:{}, q:[]};
 try { st = Object.assign(st, JSON.parse(localStorage.getItem("pn.v1") || "{}")); } catch (e) {}
 const save = () => { try { localStorage.setItem("pn.v1", JSON.stringify(st)); } catch (e) {} };
+// lists saved before the library was rebuilt: their games by name
+(function migrate() {
+  const nk = s => s.toLowerCase().replace(/^the /, "").replace(/[^a-z0-9]/g, "");
+  const by = new Map();
+  GAMES.forEach(g => { by.set(g[0] + "|" + nk(g[1]), key(g)); if (g[11]) by.set(g[0] + "|" + nk(g[11]), key(g)); });
+  const map = k => byKey.has(k) ? k : by.get(k.split("|")[0] + "|" + nk(k.slice(k.indexOf("|") + 1))) || null;
+  let changed = false; const s2 = {};
+  Object.entries(st.s).forEach(([k, v]) => { const n = map(k); if (n !== k) changed = true; if (n) s2[n] = v; else s2[k] = v; });
+  const q2 = st.q.map(k => map(k) || k);
+  if (changed || q2.length !== st.q.length) { st.s = s2; st.q = q2; save(); }
+})();
 const status = k => (st.s[k] || {}).s || "";
 const slot = s => Object.keys(st.s).find(k => st.s[k].s === s);
 
@@ -30,26 +45,46 @@ function setStatus(k, s) {
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const cls = s => s == null ? "sn" : s >= 90 ? "s90" : s >= 80 ? "s80" : s >= 70 ? "s70" : "slow";
-const sc = g => `<span class="sc ${cls(g[2])}">${g[2] == null ? "–" : g[2] + (g[3] === "I" ? "*" : "")}</span>`;
+const sc = g => `<span class="sc ${cls(g[2])}">${g[2] == null ? "–" : g[2] + (g[3] === "P" || g[3] === "p" ? "*" : "")}</span>`;
+const serTag = g => g[8] ? `<span class="ser${g[9] === 1 ? " first" : ""}">${g[9] === 1 ? "1st " : "#" + g[9] + " "}${esc(g[8])}</span>` : "";
 const lenTag = g => len(g) ? `<span class="len ${len(g)}">${Math.round(g[7]) || "<1"}h</span>` : "";
-const row = g => `<button class="row" data-f data-k="${esc(key(g))}">${sc(g)}<span class="n">${esc(g[1])}</span>${lenTag(g)}<span class="sys">${NAMES[g[0]]}</span></button>`;
+const row = g => `<button class="row" data-f data-k="${esc(key(g))}">${sc(g)}<span class="n">${esc(g[1])}</span>${serTag(g)}${lenTag(g)}<span class="sys">${NAMES[g[0]]}</span></button>`;
 const ago = t => { const d = Math.floor((Date.now() - t) / DAY); return d <= 0 ? "today" : d === 1 ? "yesterday" : d + " days ago"; };
 
-// Candidates: scored, untouched, best first; a bit of chance so the same three don't always come up.
+// A series is played in order: only its first game not yet finished or dropped comes up.
+const settled = g => { const s = status(key(g)); return s === "done" || s === "drop"; };
+const nextInSeries = g => !g[8] || series.get(g[8]).find(x => !settled(x)) === g;
+// The game a series is entered by also counts the series' best: an older first game is where
+// a great later one starts.
+const best = new Map();
+series.forEach((l, n) => best.set(n, Math.max(...l.map(x => x[2] ?? 0))));
+const rank = g => g[8] && g[2] != null ? Math.max(g[2], (g[2] + best.get(g[8])) / 2) : g[2];
+// Candidates: scored, untouched, next in their series.
 function candidates(f) {
-  return GAMES.filter(g => g[2] != null && !status(key(g))
+  return GAMES.filter(g => g[2] != null && !status(key(g)) && nextInSeries(g)
     && (!f.sys || g[0] === f.sys) && (!f.len || (f.len === "L" ? len(g) === "L" || len(g) === "M" : len(g) === "S"))
-    && g[2] >= f.min);
+    && rank(g) >= f.min);
 }
+// Score first, then age (the older, the sooner), then a series' first games; players' scores from
+// few ratings count less.
+function weight(g) {
+  const y = +g[6] || 2005;
+  const age = 1 + Math.max(0, Math.min(2010 - y, 25)) / 25;
+  const first = g[8] && g[9] === 1 ? 1.5 : 1;
+  const sure = g[3] === "p" ? 0.4 : g[3] === "P" ? 0.85 : 1;
+  return Math.pow(Math.max(rank(g) - 60, 1), 3) * age * first * sure;
+}
+// a bit of chance so the same three don't always come up
 function pickSome(f, n) {
-  const pool = candidates(f).map(g => [g, Math.pow(g[2] - 60, 3) * Math.random()]);
+  // weighted sampling: each game's chance in proportion to its weight
+  const pool = candidates(f).map(g => [g, Math.log(Math.random()) / weight(g)]);
   return pool.sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
 }
 
 let tab = "now", pickF = {sys:"", len:"", min:85}, picks = null, lib = {sys:"", q:"", min:0, show:120};
 
 function viewNow() {
-  const m = slot("main"), s = slot("side");
+  const m = byKey.has(slot("main")) ? slot("main") : null, s = byKey.has(slot("side")) ? slot("side") : null;
   const sl = (k, label, help) => `<div class="card"><div class="lbl">${label}</div>${k ? row(byKey.get(k)) + `<div class="muted" style="font-size:13px">Started ${ago(st.s[k].t)}. ${help}</div>` : `<button data-f data-act="fill-${label === "Main game" ? "main" : "side"}">Choose a ${label.toLowerCase()}</button><div class="muted" style="font-size:13px;margin-top:6px">${label === "Main game" ? "A game over 12 hours: an RPG, an adventure." : "Under 12 hours: something to finish in a few sittings."}</div>`}</div>`;
   const q = st.q.map(k => byKey.get(k)).filter(Boolean);
   const done = Object.values(st.s).filter(x => x.s === "done").length;
@@ -76,12 +111,13 @@ function viewPick() {
 
 function viewLib() {
   const q = lib.q.toLowerCase();
-  const list = GAMES.filter(g => (!lib.sys || g[0] === lib.sys) && (!q || g[1].toLowerCase().includes(q)) && (lib.min ? g[2] != null && g[2] >= lib.min : true))
-    .sort((a, b) => (b[2] ?? -1) - (a[2] ?? -1) || a[1].localeCompare(b[1]));
+  const list = GAMES.filter(g => (!lib.sys || g[0] === lib.sys) && (!q || g[1].toLowerCase().includes(q) || (g[8] || "").toLowerCase().includes(q))
+      && (lib.min === -1 ? g[9] === 1 : lib.min ? g[2] != null && g[2] >= lib.min : true))
+    .sort(lib.min === -1 ? (a, b) => a[8].localeCompare(b[8]) : (a, b) => (b[2] ?? -1) - (a[2] ?? -1) || a[1].localeCompare(b[1]));
   return `<input type="search" id="q" placeholder="Search (touch)" value="${esc(lib.q)}">
   ${chips("lsys", [["", "All"]].concat(ORDER.map(s => [s, NAMES[s]])), lib.sys)}
-  ${chips("lmin", [[0, "Any score"], [90, "90+"], [80, "80+"]], lib.min)}
-  <div class="muted" style="margin:4px 0 8px;font-size:13px">${list.length} games · * IGN score where Metacritic has none · X adds to Up next</div>
+  ${chips("lmin", [[0, "Any score"], [90, "90+"], [80, "80+"], [-1, "Series firsts"]], lib.min)}
+  <div class="muted" style="margin:4px 0 8px;font-size:13px">${list.length} games · * players' score where critics have none · X adds to Up next</div>
   ${list.slice(0, lib.show).map(g => row(g).replace('<span class="sys">', `<span class="sys">${status(key(g)) ? "● " : ""}`)).join("")}
   ${list.length > lib.show ? `<button data-f data-act="more">Show more (${list.length - lib.show} left)</button>` : ""}`;
 }
@@ -100,7 +136,8 @@ function viewPlan() {
   <ol>
   <li><b>Two games at a time.</b> One long Main game (over 12 hours) and one short Side game (under 12). Play the Side game when you have 20 minutes or need a break from the Main.</li>
   <li><b>A shortlist of 10.</b> Up next holds at most ten. When a slot frees up, take the top of Up next instead of browsing the whole library.</li>
-  <li><b>Best first.</b> Start with the 90+ games: they are the ones the most people loved, and they teach you what you like.</li>
+  <li><b>Best and oldest first.</b> The picks lean on the highest scores, and among them the older games: a classic you skip now only feels older later.</li>
+  <li><b>Series in order.</b> In a series (Zelda, Resident Evil, Final Fantasy...) only the next game you haven't played comes up, and first games get a push, whatever the system. Finish or drop one and the next takes its place.</li>
   <li><b>Quit freely.</b> Not hooked after about an hour (short) or five hours (long)? Mark it Dropped. That's a decision, not a failure.</li>
   <li><b>Done means credits.</b> Main story finished counts as finished. No 100% unless you want it.</li>
   <li><b>Stuck choosing?</b> Press Y for three picks and take one within a minute.</li>
@@ -109,7 +146,7 @@ function viewPlan() {
   <h2>Controls</h2>
   <p>D-pad moves · A opens · B goes back · L1/R1 switch tabs · X adds to Up next · Y picks for you.</p>
   <h2>Scores</h2>
-  <p>Metacritic's score where it has one; IGN's review ×10 (marked *) for older games Metacritic never rated. Hours are HowLongToBeat's main-story times, where known. Many SNES, N64 and GBA games have no score at all: that says nothing about their quality.</p></div>`;
+  <p>Metacritic's score where it has one, then GameRankings, then the average of IGN, GameSpot, Game Informer, GamePro, EGM and Nintendo Power. Games critics never scored (most NES and SNES games) use players' ratings from Backloggd and RAWG, marked *. Hours are HowLongToBeat's main-story times, where known. A game with no score was found in none of these: that says nothing about its quality.</p></div>`;
 }
 
 const VIEWS = {now:viewNow, pick:viewPick, lib:viewLib, done:viewDone, plan:viewPlan};
@@ -141,8 +178,13 @@ let sheetReturn = 0;
 function openSheet(k) {
   const g = byKey.get(k), s = status(k);
   const act = (a, l) => `<button data-f data-sa="${a}">${l}</button>`;
+  const sl = g[8] ? series.get(g[8]) : [];
+  const link = x => `<button class="row" data-f data-k="${esc(key(x))}">${sc(x)}<span class="n">${esc(x[1])}</span><span class="sys">${NAMES[x[0]]} ${x[6]}${status(key(x)) ? " ●" : ""}</span></button>`;
+  const before = sl.filter(x => x[9] < g[9]), after = sl.filter(x => x[9] > g[9]);
+  const todo = before.filter(x => !settled(x));
   document.querySelector("#sheet .box").innerHTML = `<div class="row">${sc(g)}<span class="n big">${esc(g[1])}</span></div>
-  <div class="muted">${NAMES[g[0]]} · ${esc(g[5] || "genre unknown")} · ${esc(g[6] || "")}${g[7] != null ? " · about " + g[7] + " h to finish" : ""}${g[4] ? " · user score " + g[4] : ""}${s ? " · now: " + {next:"Up next", main:"Main game", side:"Side game", done:"Finished", drop:"Dropped"}[s] : ""}</div>
+  <div class="muted">${NAMES[g[0]]} · ${esc(g[5] || "genre unknown")} · ${esc(g[6] || "")}${g[7] != null ? " · about " + g[7] + " h to finish" : ""}${g[2] != null ? " · score from " + SRC[g[3]] : ""}${s ? " · now: " + {next:"Up next", main:"Main game", side:"Side game", done:"Finished", drop:"Dropped"}[s] : ""}</div>
+  ${g[8] ? `<div class="series"><b>${esc(g[8])}</b>: game ${g[9]} of ${g[10]} in your library${g[9] === 1 ? ", where the series starts" : ""}.${todo.length ? ` Play ${esc(todo[0][1])} first.` : ""}</div>${before.length ? `<div class="lbl">Earlier in the series</div>${(before.length > 4 ? [before[0]].concat(before.slice(-3)) : before).map(link).join("")}` : ""}${after.length ? `<div class="lbl">Leads to</div>${after.slice(0, 4).map(link).join("")}` : ""}` : ""}
   ${s !== "main" ? act("main", "Play as Main game") : ""}${s !== "side" ? act("side", "Play as Side game") : ""}
   ${s !== "next" ? act("next", "Add to Up next") : act("top", "Move to top of Up next")}
   ${s === "main" || s === "side" ? act("done", "Finished it") + act("drop", "Drop it") : ""}
@@ -165,7 +207,11 @@ function act(el) {
     if (tab === "pick" && a !== "close") picks = picks.filter(g => key(g) !== k);
     closeSheet(); return;
   }
-  if (el.dataset.k) { openSheet(el.dataset.k); return; }
+  if (el.dataset.k) {
+    if (sheetOpen()) { const back = sheetReturn; document.getElementById("sheet").classList.remove("open"); openSheet(el.dataset.k); sheetReturn = back; }
+    else openSheet(el.dataset.k);
+    return;
+  }
   if (el.dataset.chip) {
     const v = el.dataset.v, c = el.dataset.chip;
     if (c === "len") pickF.len = v; if (c === "min") pickF.min = +v; if (c === "psys") pickF.sys = v;
@@ -186,8 +232,8 @@ function fill() {
   const used = new Set(), out = [];
   for (let i = 0; out.length < want && i < 200; i++) {
     const sys = ORDER[i % ORDER.length], l = (out.length % 2) ? "S" : "L";
-    const g = candidates({sys, len:l, min:85}).filter(g => !used.has(key(g))).sort((a, b) => b[2] - a[2])[0]
-      || candidates({sys, len:"", min:85}).filter(g => !used.has(key(g))).sort((a, b) => b[2] - a[2])[0];
+    const g = candidates({sys, len:l, min:85}).filter(g => !used.has(key(g)) && !out.some(o => o[8] && o[8] === g[8])).sort((a, b) => weight(b) - weight(a))[0]
+      || candidates({sys, len:"", min:85}).filter(g => !used.has(key(g)) && !out.some(o => o[8] && o[8] === g[8])).sort((a, b) => weight(b) - weight(a))[0];
     if (g) { used.add(key(g)); out.push(g); }
   }
   out.forEach(g => setStatus(key(g), "next"));

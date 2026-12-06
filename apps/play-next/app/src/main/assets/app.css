@@ -37,3 +37,8 @@ h2:first-child{margin-top:4px}
 .stat{display:flex;gap:10px;flex-wrap:wrap}
 .stat .card{flex:1;min-width:120px;text-align:center}
 input[type=search]{font:inherit;width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);margin-bottom:8px}
+.ser{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:1px 5px;white-space:nowrap;max-width:9em;overflow:hidden;text-overflow:ellipsis}
+.ser.first{color:#ffd166;border-color:#ffd16688}
+#sheet .box button.row{display:flex}
+#sheet .series{margin:10px 0 4px;color:#cfcfca}
+#sheet .lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:10px}
