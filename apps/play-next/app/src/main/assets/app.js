@@ -146,7 +146,7 @@ function viewPlan() {
   <h2>Controls</h2>
   <p>D-pad moves · A opens · B goes back · L1/R1 switch tabs · X adds to Up next · Y picks for you.</p>
   <h2>Scores</h2>
-  <p>Metacritic's score where it has one, then GameRankings, then the average of IGN, GameSpot, Game Informer, GamePro, EGM, Nintendo Power and The Video Game Critic, or Wikipedia's review tables. Games critics never scored (most NES and SNES games) use players' ratings from Backloggd and RAWG, marked *. Hours are HowLongToBeat's main-story times, where known. A game with no score was found in none of these: that says nothing about its quality.</p></div>`;
+  <p>Metacritic's score where it has one, then GameRankings, then the average of IGN, GameSpot, Game Informer, GamePro, EGM, Nintendo Power and The Video Game Critic, or Wikipedia's review tables, then MobyGames. Games critics never scored (most NES and SNES games) use players' ratings from Backloggd and RAWG, marked *. Hours are HowLongToBeat's main-story times, where known. A game with no score was found in none of these: that says nothing about its quality.</p></div>`;
 }
 
 const VIEWS = {now:viewNow, pick:viewPick, lib:viewLib, done:viewDone, plan:viewPlan};
