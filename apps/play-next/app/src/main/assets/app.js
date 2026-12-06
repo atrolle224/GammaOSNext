@@ -48,7 +48,7 @@ const cls = s => s == null ? "sn" : s >= 90 ? "s90" : s >= 80 ? "s80" : s >= 70 
 const sc = g => `<span class="sc ${cls(g[2])}">${g[2] == null ? "–" : g[2] + (g[3] === "P" || g[3] === "p" ? "*" : "")}</span>`;
 const serTag = g => g[8] ? `<span class="ser${g[9] === 1 ? " first" : ""}">${g[9] === 1 ? "1st " : "#" + g[9] + " "}${esc(g[8])}</span>` : "";
 const lenTag = g => len(g) ? `<span class="len ${len(g)}">${Math.round(g[7]) || "<1"}h</span>` : "";
-const row = g => `<button class="row" data-f data-k="${esc(key(g))}">${sc(g)}<span class="n">${esc(g[1])}</span>${serTag(g)}${lenTag(g)}<span class="sys">${NAMES[g[0]]}</span></button>`;
+const row = g => `<button class="row" data-f data-k="${esc(key(g))}">${sc(g)}<span class="n">${esc(g[1])}</span>${g[6] ? `<span class="yr">${g[6]}</span>` : ""}${serTag(g)}${lenTag(g)}<span class="sys">${NAMES[g[0]]}</span></button>`;
 const ago = t => { const d = Math.floor((Date.now() - t) / DAY); return d <= 0 ? "today" : d === 1 ? "yesterday" : d + " days ago"; };
 
 // A series is played in order: only its first game not yet finished or dropped comes up.
