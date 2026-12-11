@@ -8,7 +8,8 @@
 param(
     [string]$Iso = "",
     [string]$Zip = "",
-    [string]$Apk = ""
+    [string]$Apk = "",
+    [switch]$Force
 )
 
 # Continue: Windows PowerShell 5.1 turns adb's stderr notes into errors under Stop.
@@ -83,7 +84,8 @@ if ($GoodSha -contains $sha) {
     Say "This ISO is not the one Re-fragment expects:" Yellow
     Say "  yours    $sha" Yellow
     Say "  expected $($GoodSha -join "`r`n        or   ")" Yellow
-    if (-not (Ask "The game may refuse it. Copy it anyway?")) { exit 1 }
+    if ($Force) { Say "Copying it anyway (-Force)." Yellow }
+    elseif (-not (Ask "The game may refuse it. Copy it anyway?")) { exit 1 }
 }
 
 # ---------- 2. The game folder ----------
