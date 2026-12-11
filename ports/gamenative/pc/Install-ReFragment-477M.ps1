@@ -13,7 +13,9 @@ param(
 
 # Continue: Windows PowerShell 5.1 turns adb's stderr notes into errors under Stop.
 $ErrorActionPreference = "Continue"
-$GoodSha = "2343FA1FCD72634F3CEC644D96F141DF01B8DF9BE0EB45B692DB957537EF402D"
+# Both disc images the client itself lists as supported.
+$GoodSha = @("2343FA1FCD72634F3CEC644D96F141DF01B8DF9BE0EB45B692DB957537EF402D",
+             "057D49A134A793B2A15526083CB254C1FDDA2E7622FD1CE80E311978B86BABFD")
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Downloads = Join-Path $env:USERPROFILE "Downloads"
 $Desktop = [Environment]::GetFolderPath("Desktop")
@@ -75,12 +77,12 @@ $IsoFile = Get-Item $Iso
 Say "ISO: $($IsoFile.FullName) ($([math]::Round($IsoFile.Length / 1GB, 2)) GB)" Cyan
 Say "Checking it (about a minute)..."
 $sha = (Get-FileHash -Algorithm SHA256 $IsoFile.FullName -ErrorAction Stop).Hash
-if ($sha -eq $GoodSha) {
+if ($GoodSha -contains $sha) {
     Say "It is the supported disc." Green
 } else {
     Say "This ISO is not the one Re-fragment expects:" Yellow
     Say "  yours    $sha" Yellow
-    Say "  expected $GoodSha" Yellow
+    Say "  expected $($GoodSha -join "`r`n        or   ")" Yellow
     if (-not (Ask "The game may refuse it. Copy it anyway?")) { exit 1 }
 }
 
