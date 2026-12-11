@@ -1,0 +1,39 @@
+name: GameNative (upstream release)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/gamenative.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fetch the latest GameNative release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir out && cd out
+          gh release download -R utkarshdalal/GameNative --pattern '*.apk'
+          ls -l
+          tag=$(gh release view -R utkarshdalal/GameNative --json tagName -q .tagName)
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          apk=$(ls -S *.apk | head -1)
+          mv "$apk" GameNative.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gamenative-arm64
+          path: out/GameNative.apk
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "gamenative-$(date -u +%Y%m%d-%H%M)" -R "$GITHUB_REPOSITORY" --draft \
+            --title "GameNative $TAG (upstream)" --notes "Unmodified upstream release $TAG from utkarshdalal/GameNative." out/GameNative.apk
