@@ -268,14 +268,18 @@ else {
 
     if ($Apk) {
         $dl = Get-Dir $storage "Download"
-        $apkItem = Get-Item $Apk
+        # Every build has the same size, so a dated name makes sure the newest one is sent.
+        $sendName = "GameNative-477M-$((Get-Item $Apk).LastWriteTime.ToString('yyyyMMdd-HHmm')).apk"
+        $send = Join-Path $env:TEMP $sendName
+        Copy-Item $Apk $send -Force
+        $apkItem = Get-Item $send
         $have = Get-Child $dl $apkItem.Name
         if (-not ($have -and (Size-Of $have) -eq $apkItem.Length)) {
-            Say "Copying GameNative-477M.apk to Download..."
+            Say "Copying $sendName to Download..."
             $dl.GetFolder.CopyHere($apkItem.FullName, $FOF)
             if (-not (Wait-File $dl $apkItem.Name $apkItem.Length 20)) { Say "The APK copy did not finish." Yellow }
         }
-        Say "On the 477M, open Files > Download and tap GameNative-477M.apk to install it" Yellow
+        Say "On the 477M, open Files > Download and tap $sendName to install it" Yellow
         Say "(uninstall the official GameNative first if you have it)." Yellow
     }
 }
