@@ -36,7 +36,7 @@ jobs:
           git checkout -q FETCH_HEAD
           git submodule update --init --recursive --depth 1 iq80-leveldb/upstream snappy-java/upstream
           git apply --whitespace=nowarn ../ports/gamenative/rg477m.patch
-          printf 'POSTHOG_API_KEY=\nPOSTHOG_HOST=https://us.i.posthog.com\n' > local.properties
+          printf 'POSTHOG_API_KEY=dummy\nPOSTHOG_HOST=https://us.i.posthog.com\n' > local.properties
 
       - uses: actions/setup-java@v4
         with:
