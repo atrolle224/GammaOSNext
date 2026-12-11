@@ -106,6 +106,17 @@ if ($Apk -eq "") {
         Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 if (-not $Apk) {
+    # A build download from GitHub Actions comes as gamenative-477m.zip.
+    $apkZip = Get-ChildItem -Path @($Here, $Downloads) -Filter "gamenative-477m*.zip" -File -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($apkZip) {
+        Say "Unpacking $($apkZip.Name) ..."
+        Expand-Archive -Path $apkZip.FullName -DestinationPath $Downloads -Force -ErrorAction Stop
+        $Apk = Join-Path $Downloads "GameNative-477M.apk"
+        if (-not (Test-Path $Apk)) { $Apk = $null }
+    }
+}
+if (-not $Apk) {
     Say "GameNative-477M.apk not found next to this script or in Downloads; the game is copied without it." Yellow
     Say "Download it from your GammaOSNext releases on GitHub to install it next time." Yellow
 }
