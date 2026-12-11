@@ -158,6 +158,12 @@ PORTS = [
      "io.github.atrolle224.eqoa477m/io.github.dabdavis.eqoa.EqoaActivity", "",
      "EQOA 477M, the native EQOA client; Sandstorm by default, the server picked in Network Setup's Preset row. "
      "Pick your Frontiers disc image in it once.", "EverQuest Online Adventures"),
+    # GameNative's id for the custom game in GameNative/CustomGames/Epitaph; the setup script
+    # writes it to the folder's .gamenative file
+    ("epitaph", ".hack//Epitaph", "epitaph477m", "app.gamenative/app.gamenative.MainActivity",
+     "\n -a app.gamenative.LAUNCH_GAME\n --ei app_id 870888232\n --es game_source CUSTOM_GAME",
+     "GameNative 477M runs the .hack//Epitaph PC client from GameNative/CustomGames/Epitaph; "
+     "Install-ReFragment-477M on the PC puts it there.", "Epitaph"),
 ]
 PORT_REGEX = r"^(.*)\.(?:port)$"
 
@@ -238,7 +244,7 @@ for folder, title, uid, component, extra, desc, game in PORTS:
     if component.startswith("com.rg477m.osrspad/"):
         # killing the package would stop the controller service it hosts
         data["playerList"][0]["killPackageProcesses"] = False
-    fname = "Port - " + title.replace(":", "") + ".json"
+    fname = "Port - " + title.replace(":", "").replace("/", "") + ".json"
     with open(os.path.join(platforms_out, fname), "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
     d = os.path.join(roms_out, folder)

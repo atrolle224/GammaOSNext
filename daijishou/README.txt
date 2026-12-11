@@ -51,7 +51,7 @@ Daijishou with every emulator and port wired to the RG477M builds. No root neede
 
    PORT CARDS (Fallout, Fallout 2, Perfect Dark, Morrowind, Ultima Online,
    Old School RuneScape, Baldur's Gate 1 and 2, Icewind Dale, Planescape:
-   Torment, Daggerfall, EverQuest Online Adventures): each folder holds one
+   Torment, Daggerfall, EverQuest Online Adventures, .hack//Epitaph): each folder holds one
    .port file, which is the "game" Daijishou shows and launches:
      ROMs/fallout        Fallout.port
      ROMs/fallout2       Fallout 2.port
@@ -65,6 +65,8 @@ Daijishou with every emulator and port wired to the RG477M builds. No root neede
      ROMs/planescape     Planescape Torment.port
      ROMs/daggerfall     Daggerfall.port
      ROMs/eqoa           EverQuest Online Adventures.port
+     ROMs/epitaph        Epitaph.port (the game itself goes in GameNative/CustomGames/Epitaph
+                         on internal storage: run Install-ReFragment-477M on the PC)
    If a card shows nothing: check its sync path is that folder, then sync the
    platform again (Daijishou only lists files after a sync).
 

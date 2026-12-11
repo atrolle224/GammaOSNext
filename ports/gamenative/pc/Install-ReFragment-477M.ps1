@@ -107,6 +107,11 @@ if ($Zip) {
 }
 if (-not $Game -or -not (Test-Path (Join-Path $Game "Data"))) { Fail "Epitaph.zip not found. Put it next to this script or in Downloads." }
 $GameName = Split-Path $Game -Leaf
+# A fixed GameNative id for Epitaph, which its Daijishou card launches.
+if ($GameName -eq "Epitaph") {
+    [IO.File]::WriteAllText((Join-Path $Game ".gamenative"), '{"appId":870888232}')
+}
+$Card = Join-Path $Here "Port - .hackEpitaph.json"
 New-Item -ItemType Directory -Force (Join-Path $Game "Iso") | Out-Null
 Say "Game: $GameName" Cyan
 # The ISO is sent on its own, so never leave a stray copy in the folder being sent.
@@ -239,7 +244,8 @@ else {
                 Send-Folder $entry.FullName (Get-Dir $remoteDir $entry.Name)
             } else {
                 $have = Get-Child $remoteDir $entry.Name
-                if ($have -and (Size-Of $have) -eq $entry.Length) { continue }
+                # GameNative may have written its own .gamenative there already (the same id).
+                if ($have -and ($entry.Name -eq ".gamenative" -or (Size-Of $have) -eq $entry.Length)) { continue }
                 $remoteDir.GetFolder.CopyHere($entry.FullName, $FOF)
                 if (-not (Wait-File $remoteDir $entry.Name $entry.Length 10)) { Fail "Copying $($entry.Name) did not finish." }
             }
@@ -281,6 +287,32 @@ else {
         }
         Say "On the 477M, open Files > Download and tap $sendName to install it" Yellow
         Say "(uninstall the official GameNative first if you have it)." Yellow
+    }
+
+    # The Daijishou card: its platform file in Download, its .port file in Roms/epitaph on the SD card.
+    if ($GameName -eq "Epitaph" -and (Test-Path $Card)) {
+        $dl = Get-Dir $storage "Download"
+        $cardItem = Get-Item $Card
+        $have = Get-Child $dl $cardItem.Name
+        if (-not ($have -and (Size-Of $have) -eq $cardItem.Length)) {
+            $dl.GetFolder.CopyHere($cardItem.FullName, $FOF)
+            [void](Wait-File $dl $cardItem.Name $cardItem.Length 2)
+        }
+        $sd = $storages | Where-Object { $_.Name -notmatch 'internal|shared|phone' } | Select-Object -First 1
+        $roms = $null
+        if ($sd) { $roms = @("Roms", "ROMs", "roms") | ForEach-Object { Get-Child $sd $_ } | Where-Object { $_ } | Select-Object -First 1 }
+        if ($roms) {
+            $port = Join-Path $env:TEMP "Epitaph.port"
+            [IO.File]::WriteAllText($port, "Daijishou launches .hack//Epitaph from this file; leave it here.`n")
+            $epi = Get-Dir $roms "epitaph"
+            if (-not (Get-Child $epi "Epitaph.port")) {
+                $epi.GetFolder.CopyHere($port, $FOF)
+                [void](Wait-File $epi "Epitaph.port" (Get-Item $port).Length 2)
+            }
+            Say "Daijishou card: import Download/$($cardItem.Name), sync path $($roms.Name)/epitaph on the SD card." Yellow
+        } else {
+            Say "Daijishou card: import Download/$($cardItem.Name); no Roms folder found on the SD card for Epitaph.port." Yellow
+        }
     }
 }
 
