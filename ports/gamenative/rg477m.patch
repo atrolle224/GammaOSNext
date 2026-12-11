@@ -1,9 +1,9 @@
 diff --git a/app/src/main/java/app/gamenative/gamefixes/CUSTOM_GAME_ReFragment.kt b/app/src/main/java/app/gamenative/gamefixes/CUSTOM_GAME_ReFragment.kt
 new file mode 100644
-index 0000000..396b37c
+index 0000000..b1a50df
 --- /dev/null
 +++ b/app/src/main/java/app/gamenative/gamefixes/CUSTOM_GAME_ReFragment.kt
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,94 @@
 +package app.gamenative.gamefixes
 +
 +import android.content.Context
@@ -15,14 +15,24 @@ index 0000000..396b37c
 +import timber.log.Timber
 +
 +const val REFRAGMENT_LAUNCHER = "Re-Fragment Launcher.exe"
++private const val EPITAPH_CLIENT = "Data\\Epitaph.exe"
 +private const val REFRAGMENT_DRIVE = 'F'
 +
-+/** The launcher, when [folder] is a .hack//Re-fragment install and no executable was picked yet. */
-+fun reFragmentDefaultExe(folder: String?): String? =
-+    folder?.takeIf { File(it, REFRAGMENT_LAUNCHER).isFile }?.let { REFRAGMENT_LAUNCHER }
++/**
++ * The executable to start when [folder] is a .hack//Re-fragment or .hack//Epitaph install and
++ * none was picked yet. Epitaph starts its client directly: its launcher refuses the install
++ * folder under Wine.
++ */
++fun reFragmentDefaultExe(folder: String?): String? = when {
++    folder == null -> null
++    File(folder, "Data/Epitaph.exe").isFile -> EPITAPH_CLIENT
++    File(folder, REFRAGMENT_LAUNCHER).isFile -> REFRAGMENT_LAUNCHER
++    else -> null
++}
 +
 +/**
-+ * .hack//Re-fragment (custom game: Re-Fragment Launcher.exe, Data/Re-Fragment.exe)
++ * .hack//Re-fragment and its renamed release .hack//Epitaph (custom games: Re-Fragment Launcher.exe,
++ * Data/Re-Fragment.exe, Epitaph Launcher.exe, Data/Epitaph.exe)
 + *
 + * The game does not read its files from the A: drive. Its launcher also refuses an install
 + * folder that is a link, and every drive root is one under Wine, so F: is the folder's parent
@@ -57,7 +67,7 @@ index 0000000..396b37c
 +        var exe = container.executablePath.replace('/', '\\')
 +        if (exe.length > 2 && exe[1] == ':') exe = exe.substring(3)
 +        exe = exe.removePrefix(folder.name + "\\")
-+        if (exe.isEmpty()) exe = REFRAGMENT_LAUNCHER
++        if (exe.isEmpty()) exe = reFragmentDefaultExe(installPath) ?: REFRAGMENT_LAUNCHER
 +        val onDrive = "$REFRAGMENT_DRIVE:\\${folder.name}\\$exe"
 +        if (container.executablePath != onDrive) {
 +            container.executablePath = onDrive
@@ -86,20 +96,24 @@ index 0000000..396b37c
 +
 +val CUSTOM_GAME_Fix_ReFragment_Launcher: KeyedGameFix = ReFragmentFix("re-fragment launcher.exe")
 +val CUSTOM_GAME_Fix_ReFragment_Client: KeyedGameFix = ReFragmentFix("re-fragment.exe")
++val CUSTOM_GAME_Fix_Epitaph_Launcher: KeyedGameFix = ReFragmentFix("epitaph launcher.exe")
++val CUSTOM_GAME_Fix_Epitaph_Client: KeyedGameFix = ReFragmentFix("epitaph.exe")
 diff --git a/app/src/main/java/app/gamenative/gamefixes/GameFixesRegistry.kt b/app/src/main/java/app/gamenative/gamefixes/GameFixesRegistry.kt
-index befe9f1..0d8c2d4 100644
+index befe9f1..f120895 100644
 --- a/app/src/main/java/app/gamenative/gamefixes/GameFixesRegistry.kt
 +++ b/app/src/main/java/app/gamenative/gamefixes/GameFixesRegistry.kt
-@@ -59,6 +59,8 @@ object GameFixesRegistry {
+@@ -59,6 +59,10 @@ object GameFixesRegistry {
          EPIC_Fix_864c7bc2c2394f7dbd1b534aa068ff56,
          EPIC_Fix_7f6bb22e14044be880ba254f683cd928,
          CUSTOM_GAME_Fix_WowB_ARM64,
 +        CUSTOM_GAME_Fix_ReFragment_Launcher,
 +        CUSTOM_GAME_Fix_ReFragment_Client,
++        CUSTOM_GAME_Fix_Epitaph_Launcher,
++        CUSTOM_GAME_Fix_Epitaph_Client,
      ).associateBy { it.gameSource to it.gameId }
  
      private var fixesProvider: () -> Map<Pair<GameSource, String>, GameFix> = { fixes }
-@@ -75,6 +77,7 @@ object GameFixesRegistry {
+@@ -75,6 +79,7 @@ object GameFixesRegistry {
              // Custom game ids are a hash of the install folder, so key on the launch executable's file name.
              GameSource.CUSTOM_GAME -> {
                  val exe = CustomGameScanner.getLaunchExecutable(container)
