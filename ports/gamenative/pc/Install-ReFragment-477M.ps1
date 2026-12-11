@@ -1,7 +1,7 @@
 # Sets up .hack//Re-fragment on an RG477M plugged into this PC.
 #  - finds the .hack//Fragment ISO in Downloads or on the Desktop and checks it
-#  - unpacks Re-Fragmented-477M.zip
-#  - waits for the 477M, then copies the game to GameNative\CustomGames\Re-Fragmented
+#  - unpacks Epitaph.zip (or the older Re-Fragmented-477M.zip)
+#  - waits for the 477M, then copies the game to GameNative\CustomGames\<game folder>
 #  - installs GameNative-477M.apk (over USB debugging), or copies it to Download
 # Run it with Install-ReFragment-477M.bat. Windows PowerShell 5.1 or newer.
 
@@ -90,18 +90,25 @@ if ($GoodSha -contains $sha) {
 
 # ---------- 2. The game folder ----------
 $Stage = Join-Path $env:TEMP "Re-Fragmented-477M"
-$Game = Join-Path $Here "Re-Fragmented"
-if (-not (Test-Path (Join-Path $Game "Re-Fragment Launcher.exe"))) {
-    if ($Zip -eq "") {
-        $Zip = @((Join-Path $Here "Re-Fragmented-477M.zip"), (Join-Path $Downloads "Re-Fragmented-477M.zip")) |
-            Where-Object { Test-Path $_ } | Select-Object -First 1
-    }
-    if (-not $Zip) { Fail "Re-Fragmented-477M.zip not found. Put it next to this script or in Downloads." }
+# .hack//Epitaph is the current name of the game (Epitaph.zip); Re-Fragmented is the older release.
+if ($Zip -eq "") {
+    $Zip = @((Join-Path $Here "Epitaph.zip"), (Join-Path $Downloads "Epitaph.zip"),
+             (Join-Path $Here "Re-Fragmented-477M.zip"), (Join-Path $Downloads "Re-Fragmented-477M.zip")) |
+        Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+if ($Zip) {
     Say "Unpacking $Zip ..."
     if (Test-Path $Stage) { Remove-Item $Stage -Recurse -Force }
     Expand-Archive -Path $Zip -DestinationPath $Stage -Force -ErrorAction Stop
-    $Game = Join-Path $Stage "Re-Fragmented"
+    $Game = Get-ChildItem $Stage -Directory | Where-Object { Test-Path (Join-Path $_.FullName "Data") } |
+        Select-Object -First 1 -ExpandProperty FullName
+} else {
+    $Game = Join-Path $Here "Re-Fragmented"
 }
+if (-not $Game -or -not (Test-Path (Join-Path $Game "Data"))) { Fail "Epitaph.zip not found. Put it next to this script or in Downloads." }
+$GameName = Split-Path $Game -Leaf
+New-Item -ItemType Directory -Force (Join-Path $Game "Iso") | Out-Null
+Say "Game: $GameName" Cyan
 # The ISO is sent on its own, so never leave a stray copy in the folder being sent.
 Get-ChildItem (Join-Path $Game "Iso") -Filter *.iso -ErrorAction SilentlyContinue | Remove-Item -Force
 
@@ -163,13 +170,13 @@ if ($serial) {
     Say "Found the 477M over USB debugging ($serial)." Green
     function AdbRun { & $Adb -s $serial @args; if ($LASTEXITCODE -ne 0) { Fail "adb $($args -join ' ') failed. Check the cable and run again." } }
 
-    AdbRun shell mkdir -p "$DeviceDir/Re-Fragmented/Iso"
+    AdbRun shell mkdir -p "$DeviceDir/$GameName/Iso"
     Say "Copying the game folder..."
     foreach ($entry in Get-ChildItem $Game) {
-        AdbRun push $entry.FullName "$DeviceDir/Re-Fragmented/" | Out-Null
+        AdbRun push $entry.FullName "$DeviceDir/$GameName/" | Out-Null
     }
 
-    $remoteIso = "$DeviceDir/Re-Fragmented/Iso/$($IsoFile.Name)"
+    $remoteIso = "$DeviceDir/$GameName/Iso/$($IsoFile.Name)"
     $remoteSize = "$(& $Adb -s $serial shell "stat -c %s '$remoteIso' 2>/dev/null")".Trim()
     if ($remoteSize -eq "$($IsoFile.Length)") {
         Say "The ISO is already on the 477M."
@@ -247,7 +254,7 @@ else {
     if (-not $storage) { Fail "The 477M shows no storage. Unlock it and pick File transfer in its USB notification, then run again." }
 
     $custom = Get-Dir (Get-Dir $storage "GameNative") "CustomGames"
-    $dest = Get-Dir $custom "Re-Fragmented"
+    $dest = Get-Dir $custom $GameName
     Say "Copying the game folder..."
     Send-Folder $Game $dest
 
@@ -277,5 +284,5 @@ else {
 
 Say ""
 Say "Done. On the 477M: open GameNative 477M, Skip Login, allow storage access," Green
-Say "swipe the top bar to Custom, pick Re-Fragmented and press Play." Green
-Say "In the launcher's Settings pick Aspect Ratio: Original (the screen is 4:3)." Green
+Say "swipe the top bar to Custom, pick $GameName and press Play." Green
+Say "Epitaph starts without its launcher on the 477M; press F1 in game for graphics settings." Green
