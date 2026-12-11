@@ -1,0 +1,76 @@
+name: GameNative 477M
+
+# utkarshdalal/GameNative with ports/gamenative/rg477m.patch: the async pipeline cache
+# on by default for Mali containers, and a .hack//Re-fragment preset (game folder on F:,
+# Vulkan-only wgpu on Mali). Same package id as upstream, signed with the ports key.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Upstream commit
+        default: 54d010e741b1aa274b1fe5304a06b57fb0cf7857
+  push:
+    paths:
+      - 'ports/gamenative/**'
+      - '.github/workflows/gamenative-477m.yml'
+
+permissions:
+  contents: write
+
+env:
+  UPSTREAM_REF: ${{ inputs.ref || '54d010e741b1aa274b1fe5304a06b57fb0cf7857' }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Upstream app
+        run: |
+          git init -q gn && cd gn
+          git remote add origin https://github.com/utkarshdalal/GameNative
+          git fetch -q --depth 1 origin "$UPSTREAM_REF"
+          git checkout -q FETCH_HEAD
+          git submodule update --init --recursive --depth 1 iq80-leveldb/upstream snappy-java/upstream
+          git apply --whitespace=nowarn ../ports/gamenative/rg477m.patch
+          printf 'POSTHOG_API_KEY=\nPOSTHOG_HOST=https://us.i.posthog.com\n' > local.properties
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build
+        run: |
+          cd gn
+          ./gradlew --no-daemon :app:assembleLegacyRelease
+          find app/build/outputs/apk -name '*.apk'
+
+      - name: Sign
+        run: |
+          set -e
+          mkdir -p out
+          apk=$(find gn/app/build/outputs/apk/legacy/release -name '*.apk' | head -1)
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" sign --ks ports/keys/rg477m-ports.keystore --ks-key-alias rg477m \
+            --ks-pass pass:android --key-pass pass:android --out out/GameNative-477M.apk "$apk"
+          "$bt/apksigner" verify out/GameNative-477M.apk
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gamenative-477m
+          path: out/GameNative-477M.apk
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "gamenative-477m-$(date -u +%Y%m%d-%H%M)" -R "$GITHUB_REPOSITORY" --draft \
+            --target "$GITHUB_SHA" --title "GameNative 477M $(date -u +%Y-%m-%d)" \
+            --notes "GameNative ${UPSTREAM_REF:0:7} with the RG477M patch." out/GameNative-477M.apk

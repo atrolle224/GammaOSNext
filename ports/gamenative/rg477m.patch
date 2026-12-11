@@ -1,0 +1,131 @@
+diff --git a/app/src/main/java/app/gamenative/gamefixes/CUSTOM_GAME_ReFragment.kt b/app/src/main/java/app/gamenative/gamefixes/CUSTOM_GAME_ReFragment.kt
+new file mode 100644
+index 0000000..2bbc637
+--- /dev/null
++++ b/app/src/main/java/app/gamenative/gamefixes/CUSTOM_GAME_ReFragment.kt
+@@ -0,0 +1,78 @@
++package app.gamenative.gamefixes
++
++import android.content.Context
++import app.gamenative.data.GameSource
++import com.winlator.container.Container
++import com.winlator.core.GPUInformation
++import com.winlator.core.envvars.EnvVars
++import java.io.File
++import timber.log.Timber
++
++const val REFRAGMENT_LAUNCHER = "Re-Fragment Launcher.exe"
++private const val REFRAGMENT_DRIVE = 'F'
++
++/** The launcher, when [folder] is a .hack//Re-fragment install and no executable was picked yet. */
++fun reFragmentDefaultExe(folder: String?): String? =
++    folder?.takeIf { File(it, REFRAGMENT_LAUNCHER).isFile }?.let { REFRAGMENT_LAUNCHER }
++
++/**
++ * .hack//Re-fragment (custom game: Re-Fragment Launcher.exe, Data/Re-Fragment.exe)
++ *
++ * The game does not read its files from the A: drive, so the folder is also mounted as F:
++ * and the executable is launched from there. The client renders with wgpu; on Mali it is
++ * held to Vulkan so wgpu never tries its D3D12 path through VKD3D.
++ */
++private class ReFragmentFix(override val gameId: String) : KeyedGameFix {
++    override val gameSource = GameSource.CUSTOM_GAME
++
++    override fun apply(
++        context: Context,
++        gameId: String,
++        installPath: String,
++        installPathWindows: String,
++        container: Container,
++    ): Boolean = try {
++        var changed = false
++
++        val onF = Container.drivesIterator(container.drives).any { it[0] == "F" && it[1] == installPath }
++        if (!onF) {
++            val drives = StringBuilder()
++            for (d in Container.drivesIterator(container.drives)) {
++                if (d[0] != "F") drives.append(d[0]).append(':').append(d[1])
++            }
++            drives.append(REFRAGMENT_DRIVE).append(':').append(installPath)
++            container.drives = drives.toString()
++            changed = true
++        }
++
++        var exe = container.executablePath
++        if (exe.length > 2 && exe[1] == ':') exe = exe.substring(3)
++        if (exe.isEmpty()) exe = REFRAGMENT_LAUNCHER
++        val onDrive = "$REFRAGMENT_DRIVE:\\" + exe.replace('/', '\\')
++        if (container.executablePath != onDrive) {
++            container.executablePath = onDrive
++            changed = true
++        }
++
++        if (GPUInformation.getRenderer(context).orEmpty().contains("mali", ignoreCase = true)) {
++            val env = EnvVars(container.envVars)
++            if (env.get("WGPU_BACKEND") != "vulkan") {
++                env.put("WGPU_BACKEND", "vulkan")
++                container.envVars = env.toString()
++                changed = true
++            }
++        }
++
++        if (changed) {
++            container.saveData()
++            Timber.tag("GameFixes").i("Applied .hack//Re-fragment fix: $onDrive")
++        }
++        true
++    } catch (e: Exception) {
++        Timber.tag("GameFixes").e(e, "Failed to apply .hack//Re-fragment fix")
++        false
++    }
++}
++
++val CUSTOM_GAME_Fix_ReFragment_Launcher: KeyedGameFix = ReFragmentFix("re-fragment launcher.exe")
++val CUSTOM_GAME_Fix_ReFragment_Client: KeyedGameFix = ReFragmentFix("re-fragment.exe")
+diff --git a/app/src/main/java/app/gamenative/gamefixes/GameFixesRegistry.kt b/app/src/main/java/app/gamenative/gamefixes/GameFixesRegistry.kt
+index befe9f1..0d8c2d4 100644
+--- a/app/src/main/java/app/gamenative/gamefixes/GameFixesRegistry.kt
++++ b/app/src/main/java/app/gamenative/gamefixes/GameFixesRegistry.kt
+@@ -59,6 +59,8 @@ object GameFixesRegistry {
+         EPIC_Fix_864c7bc2c2394f7dbd1b534aa068ff56,
+         EPIC_Fix_7f6bb22e14044be880ba254f683cd928,
+         CUSTOM_GAME_Fix_WowB_ARM64,
++        CUSTOM_GAME_Fix_ReFragment_Launcher,
++        CUSTOM_GAME_Fix_ReFragment_Client,
+     ).associateBy { it.gameSource to it.gameId }
+ 
+     private var fixesProvider: () -> Map<Pair<GameSource, String>, GameFix> = { fixes }
+@@ -75,6 +77,7 @@ object GameFixesRegistry {
+             // Custom game ids are a hash of the install folder, so key on the launch executable's file name.
+             GameSource.CUSTOM_GAME -> {
+                 val exe = CustomGameScanner.getLaunchExecutable(container)
++                    .ifEmpty { reFragmentDefaultExe(CustomGameScanner.getFolderPathFromAppId(appId)).orEmpty() }
+                 if (exe.isEmpty()) return
+                 exe.substringAfterLast('\\').substringAfterLast('/').lowercase()
+             }
+diff --git a/app/src/main/java/app/gamenative/utils/ContainerUtils.kt b/app/src/main/java/app/gamenative/utils/ContainerUtils.kt
+index 9f065c6..360c078 100644
+--- a/app/src/main/java/app/gamenative/utils/ContainerUtils.kt
++++ b/app/src/main/java/app/gamenative/utils/ContainerUtils.kt
+@@ -127,7 +127,9 @@ object ContainerUtils {
+             DefaultVersion.DXVK = "async-1.10.3"
+             DefaultVersion.VKD3D = "2.14.1"
+             DefaultVersion.STEAM_TYPE = Container.STEAM_TYPE_HEADLESS
+-            DefaultVersion.ASYNC_CACHE = "0"
++            // Mali: keep the async pipeline cache on, as the Adreno defaults do, to cut shader stutter.
++            DefaultVersion.ASYNC_CACHE =
++                if (GPUInformation.getRenderer(context).orEmpty().contains("mali", ignoreCase = true)) "1" else "0"
+         }
+         DefaultVersion.DISPLAY_SERVER = Container.defaultDisplayServer(
+             GPUInformation.getRenderer(context).orEmpty().contains("adreno", ignoreCase = true),
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 755addf..000ed6d 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-    <string name="app_name">GameNative</string>
++    <string name="app_name">GameNative 477M</string>
+     <string name="login_user">User Login</string>
+     <string name="login_2fa">Two Factor</string>
+     <string name="home">Home</string>
