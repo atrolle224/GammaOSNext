@@ -1,9 +1,9 @@
 diff --git a/app/src/main/java/app/gamenative/gamefixes/CUSTOM_GAME_ReFragment.kt b/app/src/main/java/app/gamenative/gamefixes/CUSTOM_GAME_ReFragment.kt
 new file mode 100644
-index 0000000..2bbc637
+index 0000000..396b37c
 --- /dev/null
 +++ b/app/src/main/java/app/gamenative/gamefixes/CUSTOM_GAME_ReFragment.kt
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,82 @@
 +package app.gamenative.gamefixes
 +
 +import android.content.Context
@@ -24,8 +24,9 @@ index 0000000..2bbc637
 +/**
 + * .hack//Re-fragment (custom game: Re-Fragment Launcher.exe, Data/Re-Fragment.exe)
 + *
-+ * The game does not read its files from the A: drive, so the folder is also mounted as F:
-+ * and the executable is launched from there. The client renders with wgpu; on Mali it is
++ * The game does not read its files from the A: drive. Its launcher also refuses an install
++ * folder that is a link, and every drive root is one under Wine, so F: is the folder's parent
++ * and the game runs from F:\<folder>. The client renders with wgpu; on Mali it is
 + * held to Vulkan so wgpu never tries its D3D12 path through VKD3D.
 + */
 +private class ReFragmentFix(override val gameId: String) : KeyedGameFix {
@@ -40,21 +41,24 @@ index 0000000..2bbc637
 +    ): Boolean = try {
 +        var changed = false
 +
-+        val onF = Container.drivesIterator(container.drives).any { it[0] == "F" && it[1] == installPath }
++        val folder = File(installPath)
++        val parent = folder.parent ?: return false
++        val onF = Container.drivesIterator(container.drives).any { it[0] == "F" && it[1] == parent }
 +        if (!onF) {
 +            val drives = StringBuilder()
 +            for (d in Container.drivesIterator(container.drives)) {
 +                if (d[0] != "F") drives.append(d[0]).append(':').append(d[1])
 +            }
-+            drives.append(REFRAGMENT_DRIVE).append(':').append(installPath)
++            drives.append(REFRAGMENT_DRIVE).append(':').append(parent)
 +            container.drives = drives.toString()
 +            changed = true
 +        }
 +
-+        var exe = container.executablePath
++        var exe = container.executablePath.replace('/', '\\')
 +        if (exe.length > 2 && exe[1] == ':') exe = exe.substring(3)
++        exe = exe.removePrefix(folder.name + "\\")
 +        if (exe.isEmpty()) exe = REFRAGMENT_LAUNCHER
-+        val onDrive = "$REFRAGMENT_DRIVE:\\" + exe.replace('/', '\\')
++        val onDrive = "$REFRAGMENT_DRIVE:\\${folder.name}\\$exe"
 +        if (container.executablePath != onDrive) {
 +            container.executablePath = onDrive
 +            changed = true
