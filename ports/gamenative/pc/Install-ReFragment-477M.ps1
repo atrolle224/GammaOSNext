@@ -112,12 +112,12 @@ Say "Game: $GameName" Cyan
 # The ISO is sent on its own, so never leave a stray copy in the folder being sent.
 Get-ChildItem (Join-Path $Game "Iso") -Filter *.iso -ErrorAction SilentlyContinue | Remove-Item -Force
 
-if ($Apk -eq "") {
+if (-not $PSBoundParameters.ContainsKey("Apk")) {
     $Apk = @((Join-Path $Here "GameNative-477M.apk"), (Join-Path $Downloads "GameNative-477M.apk")) |
         Where-Object { Test-Path $_ } | Select-Object -First 1
     # A build download from GitHub Actions comes as gamenative-477m.zip; the newest one is used.
-    $apkZip = Get-ChildItem -Path @($Here, $Downloads) -Filter "gamenative-477m*.zip" -File -ErrorAction SilentlyContinue |
-        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    $apkZip = @(Get-ChildItem -LiteralPath $Downloads -File -ErrorAction SilentlyContinue) + @(Get-ChildItem -LiteralPath $Here -File -ErrorAction SilentlyContinue) |
+        Where-Object { $_.Name -like "gamenative-477m*.zip" } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if ($apkZip) {
         Say "Unpacking $($apkZip.Name) ..."
         Expand-Archive -Path $apkZip.FullName -DestinationPath $Downloads -Force -ErrorAction Stop
