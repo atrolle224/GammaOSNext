@@ -115,15 +115,15 @@ Get-ChildItem (Join-Path $Game "Iso") -Filter *.iso -ErrorAction SilentlyContinu
 if ($Apk -eq "") {
     $Apk = @((Join-Path $Here "GameNative-477M.apk"), (Join-Path $Downloads "GameNative-477M.apk")) |
         Where-Object { Test-Path $_ } | Select-Object -First 1
-    # A build download from GitHub Actions comes as gamenative-477m.zip; a newer one wins.
+    # A build download from GitHub Actions comes as gamenative-477m.zip; the newest one is used.
     $apkZip = Get-ChildItem -Path @($Here, $Downloads) -Filter "gamenative-477m*.zip" -File -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1
-    if ($apkZip -and (-not $Apk -or $apkZip.LastWriteTime -gt (Get-Item $Apk).LastWriteTime)) {
+    if ($apkZip) {
         Say "Unpacking $($apkZip.Name) ..."
         Expand-Archive -Path $apkZip.FullName -DestinationPath $Downloads -Force -ErrorAction Stop
         $Apk = Join-Path $Downloads "GameNative-477M.apk"
-        (Get-Item $Apk).LastWriteTime = Get-Date
     }
+    if ($Apk) { Say "App: $Apk ($([math]::Round((Get-Item $Apk).Length / 1MB)) MB)" Cyan }
 }
 if (-not $Apk) {
     Say "GameNative-477M.apk not found next to this script or in Downloads; the game is copied without it." Yellow
