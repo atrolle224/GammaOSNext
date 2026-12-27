@@ -100,7 +100,8 @@ SETUP = {
     "SegaDreamcast.json": ("dreamcast", [
         ("dreamcast.rg477m.flycast", "dreamcast - Flycast 477M", "Flycast 477M (com.flycast.emulator.rg477m).",
          "-n com.flycast.emulator.rg477m/com.flycast.emulator.MainActivity\n"
-         " -a android.intent.action.VIEW\n -d {file.uri}", None)]),
+         " -a android.intent.action.VIEW\n -d {file.uri}", None),
+        retroarch("dreamcast", "flycast", "Flycast", r"^(.*)\.(?:cdi|chd|gdi|cue|m3u|zip|7z)$")]),
     # your own copy of Saturn.emu, already in Daijishou's list
     "SegaSaturn.json": ("saturn", [("official", "saturn.com.explusalpha.SaturnEmu")]),
     "SonyPSP.json": ("psp", [
