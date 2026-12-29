@@ -1,16 +1,7 @@
 diff --git a/android/AndroidManifest.xml b/android/AndroidManifest.xml
-index 275384e..24696f7 100644
+index 275384e..a961041 100644
 --- a/android/AndroidManifest.xml
 +++ b/android/AndroidManifest.xml
-@@ -3,7 +3,7 @@
-      (EqoaActivity, java/), its library libeqoa_android.so (crates/eqoa,
-      src/android.rs). The version is build.sh's. -->
- <manifest xmlns:android="http://schemas.android.com/apk/res/android"
--    package="io.github.dabdavis.eqoa">
-+    package="io.github.atrolle224.eqoa477m">
- 
-     <!-- wgpu draws on Vulkan, or on OpenGL ES 3 where there is none -->
-     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
 @@ -14,10 +14,12 @@
      <!-- its update: the APK the game downloads, handed to Android's installer
           (EqoaActivity.installUpdate), which asks the player to confirm -->
@@ -34,6 +25,18 @@ index 275384e..24696f7 100644
              android:exported="true"
              android:launchMode="singleTask"
              android:screenOrientation="sensorLandscape"
+diff --git a/android/build.sh b/android/build.sh
+index 389a4b1..9af0012 100755
+--- a/android/build.sh
++++ b/android/build.sh
+@@ -94,6 +94,7 @@ cargo run -q "${locked[@]}" --release -p webicons -- --android "$stage/res"
+ debuggable=()
+ [ "$profile" = debug ] && debuggable=(--debug-mode)
+ "$BT/aapt2" link -o "$stage/base.apk" -I "$JAR" --manifest "$here/AndroidManifest.xml" "${debuggable[@]}" \
++    --rename-manifest-package io.github.atrolle224.eqoa477m \
+     --min-sdk-version "$MIN_SDK" --target-sdk-version "$TARGET_SDK" \
+     --version-code "$version_code" --version-name "$version_name" \
+     --java "$stage/gen" \
 diff --git a/android/java/io/github/dabdavis/eqoa/EqoaActivity.java b/android/java/io/github/dabdavis/eqoa/EqoaActivity.java
 index f0fa766..8ce754f 100644
 --- a/android/java/io/github/dabdavis/eqoa/EqoaActivity.java
