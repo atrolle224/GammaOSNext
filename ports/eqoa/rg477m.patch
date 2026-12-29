@@ -1,5 +1,5 @@
 diff --git a/android/AndroidManifest.xml b/android/AndroidManifest.xml
-index 275384e9..24696f7d 100644
+index 275384e..24696f7 100644
 --- a/android/AndroidManifest.xml
 +++ b/android/AndroidManifest.xml
 @@ -3,7 +3,7 @@
@@ -35,7 +35,7 @@ index 275384e9..24696f7d 100644
              android:launchMode="singleTask"
              android:screenOrientation="sensorLandscape"
 diff --git a/android/java/io/github/dabdavis/eqoa/EqoaActivity.java b/android/java/io/github/dabdavis/eqoa/EqoaActivity.java
-index b6947e78..2e19afce 100644
+index f0fa766..8ce754f 100644
 --- a/android/java/io/github/dabdavis/eqoa/EqoaActivity.java
 +++ b/android/java/io/github/dabdavis/eqoa/EqoaActivity.java
 @@ -14,6 +14,7 @@ import android.hardware.input.InputManager;
@@ -46,7 +46,7 @@ index b6947e78..2e19afce 100644
  import android.os.ParcelFileDescriptor;
  import android.provider.OpenableColumns;
  import android.provider.Settings;
-@@ -134,6 +135,7 @@ public class EqoaActivity extends NativeActivity {
+@@ -136,6 +137,7 @@ public class EqoaActivity extends NativeActivity {
              }
              trace = "1".equals(String.valueOf(extras.get("EQOA_INPUT_TRACE")));
          }
@@ -54,7 +54,7 @@ index b6947e78..2e19afce 100644
          // the disc played last time, opened again for the game ($EQOA_ISO)
          openKeptDisc();
          super.onCreate(state);
-@@ -147,6 +149,49 @@ public class EqoaActivity extends NativeActivity {
+@@ -149,6 +151,49 @@ public class EqoaActivity extends NativeActivity {
          watchInstalls();
      }
  
@@ -104,7 +104,7 @@ index b6947e78..2e19afce 100644
      /**
       * How much of the window's bottom the device's keyboard covers, told to
       * the game as it changes: the game draws above it (android.rs), as a
-@@ -275,7 +320,10 @@ public class EqoaActivity extends NativeActivity {
+@@ -278,7 +323,10 @@ public class EqoaActivity extends NativeActivity {
      }
  
      private static boolean fromPad(InputEvent e) {
@@ -116,7 +116,7 @@ index b6947e78..2e19afce 100644
          return (s & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD || (s & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
      }
  
-@@ -339,6 +387,10 @@ public class EqoaActivity extends NativeActivity {
+@@ -410,6 +458,10 @@ public class EqoaActivity extends NativeActivity {
              return;
          }
          boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
@@ -124,14 +124,14 @@ index b6947e78..2e19afce 100644
 +        if (fromPad(e) && code == KeyEvent.KEYCODE_BACK) {
 +            code = KeyEvent.KEYCODE_BUTTON_SELECT;
 +        }
-         // a controller's buttons and d-pad: the controller's state
-         if (fromPad(e) && (KeyEvent.isGamepadButton(code) || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
-                 || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+         boolean arrow = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+                 || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT;
+         boolean pad = fromPad(e) && (KeyEvent.isGamepadButton(code) || arrow || dpadScan(e));
 diff --git a/crates/eqoa/src/options.rs b/crates/eqoa/src/options.rs
-index 53d8aa08..314d9d68 100644
+index 885df0d..8cae0c0 100644
 --- a/crates/eqoa/src/options.rs
 +++ b/crates/eqoa/src/options.rs
-@@ -1218,6 +1218,8 @@ impl WndOptions {
+@@ -1553,6 +1553,8 @@ impl WndOptions {
                      // Sun Shadows: cast or not from the next frame, with
                      // Dynamic Lighting on (`viewer`, `render::sunshadow`)
                      53 => c.sun_shadows = !c.sun_shadows,
@@ -140,7 +140,7 @@ index 53d8aa08..314d9d68 100644
                      // Light Shadows: cast or not from the next frame, with
                      // Dynamic Lighting on (`viewer`, `render::lightshadow`)
                      56 => c.light_shadows = !c.light_shadows,
-@@ -2174,6 +2176,8 @@ const MACROS_PAGE: &str = "Macros";
+@@ -3180,6 +3182,8 @@ const MACROS_PAGE: &str = "Macros";
  const MENU: [i32; 7] = [773, 778, 800, -1, -2, -3, 482];
  // Row zero of the frame was the top margin. Keep the game's menu and page IDs.
  const MODE_ROW: i32 = -1;
@@ -149,42 +149,42 @@ index 53d8aa08..314d9d68 100644
  const MODE_PC_HIT: i32 = 400;
  const MODE_PAD_HIT: i32 = 401;
  
-@@ -2354,6 +2358,7 @@ const EXTENDED_ITEMS: &[(i32, &str)] = &[
-     (crate::numsize::ITEMS[3], crate::numsize::LABELS[3]),
-     (AUTO_HEAL_GROUP, "Auto-Cast Group Heals"),
-     (AUTO_TARGET_SWAP, "Auto Target Swap"),
+@@ -3495,6 +3499,7 @@ const EXTENDED_ITEMS: &[(i32, &str)] = &[
+     (TRANSFER_COPY_KEYS, "Copy Keybinds Code"),
+     (TRANSFER_PASTE, "Paste Settings Code"),
+     (FIRST_PERSON_BODY, "First Person Body"),
 +    (CRT, "CRT"),
  ];
  
  /// What a page says beside Back while a row the server turns off is chosen
-@@ -2760,7 +2765,7 @@ fn lone_category(g: usize) -> Option<usize> {
- /// HUD when Render Scale came (2026-10-27); Loading Screens to Other's
- /// General (2026-11-11).
+@@ -4345,7 +4350,7 @@ fn titled(path: &[&str], name: &str) -> String {
+ /// (`acctsettings`'s graphics keys). Max Brightness and Saturation under
+ /// Brightness, the picture's other levels.
  #[cfg(not(target_arch = "wasm32"))]
--const VIDEO: &[i32] = &[33, 13, 14, 26, 39, FIELD_OF_VIEW];
-+const VIDEO: &[i32] = &[33, 13, 14, 26, 39, FIELD_OF_VIEW, CRT];
+-const DISPLAY: &[i32] = &[33, 14, 26, 13, MAX_BRIGHTNESS, SATURATION, FIELD_OF_VIEW];
++const DISPLAY: &[i32] = &[33, 14, 26, 13, MAX_BRIGHTNESS, SATURATION, FIELD_OF_VIEW, CRT];
  #[cfg(target_arch = "wasm32")]
- const VIDEO: &[i32] = &[13, 14, SHOW_FPS, 26, 39, FIELD_OF_VIEW];
+ const DISPLAY: &[i32] = &[14, 26, 13, MAX_BRIGHTNESS, SATURATION, FIELD_OF_VIEW];
  
-@@ -2952,6 +2957,7 @@ fn value_text(vui: &Vui, item: i32) -> Option<Vec<u16>> {
-         FEET_ON_SLOPES => on_off(c.feet_on_slopes),
+@@ -4653,6 +4658,7 @@ fn value_text(vui: &Vui, item: i32) -> Option<Vec<u16>> {
+         WORLD_DISTANCE => wide(world_distance_name(crate::settings::world_distance_drawn(&c))),
          47 => wide(if c.ps2_fog { "PS2" } else { "Exact" }),
          53 => on_off(c.sun_shadows),
 +        CRT => on_off(c.crt),
          56 => on_off(c.light_shadows),
-         54 => on_off(c.ambient_occlusion),
-         63 => wide(if c.ps2_particles { "PS2" } else { "Exact" }),
-@@ -4952,7 +4958,7 @@ mod tests {
-         assert_eq!(
-             of(0),
-             vec![
--                ("Video", vec!["Display", "Brightness", "Frame Rate", "VSync", "Render Scale", "Field of View"]),
-+                ("Video", vec!["Display", "Brightness", "Frame Rate", "VSync", "Render Scale", "Field of View", "CRT"]),
-                 ("World", vec!["Fog", "Mipmaps", "Flora", "Environment", "Ground Fog", "Art"]),
-                 ("Lighting", vec!["Dynamic Lighting", "Sun Shadows", "Light Shadows", "Shadow Distance", "Ambient Occlusion", "Particles"]),
-                 ("Characters", vec!["Level of Detail", "NPC/PC Display", "NPC/PC Distance", "Shadows", "Feet on Slopes"]),
+         RAY_TRACING => on_off(c.ray_tracing),
+         TRACED_REFLECTIONS => on_off(c.traced_reflections),
+@@ -7552,7 +7558,7 @@ mod tests {
+                 of(&["Graphics"]).into_iter().filter(|p| p.0 != "Ray Tracing").collect::<Vec<_>>(),
+                 vec![
+                     ("Preset", vec!["Low", "Medium", "High", "Ultra"]),
+-                    ("Display", vec!["Display Mode", "Frame Rate Limit", "VSync", "Brightness", "Max Brightness", "Saturation", "Field of View"]),
++                    ("Display", vec!["Display Mode", "Frame Rate Limit", "VSync", "Brightness", "Max Brightness", "Saturation", "Field of View", "CRT"]),
+                     ("Image Quality", vec!["Texture Filtering", "Edge Smoothing", "Mipmaps"]),
+                     ("Lighting & Shadows", vec!["Dynamic Lighting", "Personal Light", "Sun Shadows", "Light Shadows", "Shadow Distance", "HDR Lighting", "Glow", "Material Detail", "Ambient Occlusion"]),
+                     ("Effects", vec!["Spell Effect Limit", "Particle Style", "Ambient Effects", "Ground Fog Style", "Weather", "Advanced Weather"]),
 diff --git a/crates/eqoa/src/patcher/native.rs b/crates/eqoa/src/patcher/native.rs
-index 57d44201..deb7b561 100644
+index 57d4420..deb7b56 100644
 --- a/crates/eqoa/src/patcher/native.rs
 +++ b/crates/eqoa/src/patcher/native.rs
 @@ -15,7 +15,7 @@ pub struct Tcp;
@@ -197,7 +197,7 @@ index 57d44201..deb7b561 100644
          // sceInetSend: the PS2 does not look at the result
          let _ = s.write_all(request);
 diff --git a/crates/eqoa/src/pregame/link.rs b/crates/eqoa/src/pregame/link.rs
-index f20bd4d4..0d93dce5 100644
+index f20bd4d..0d93dce 100644
 --- a/crates/eqoa/src/pregame/link.rs
 +++ b/crates/eqoa/src/pregame/link.rs
 @@ -262,7 +262,7 @@ mod native {
@@ -210,7 +210,7 @@ index f20bd4d4..0d93dce5 100644
                      let _ = tx_in.send(Got::Failed(format!("{host}: no address")));
                      return;
 diff --git a/crates/eqoa/src/pregame/setup/netsetup.rs b/crates/eqoa/src/pregame/setup/netsetup.rs
-index 99b8cbe1..dfd078bb 100644
+index 88bb110..410dd02 100644
 --- a/crates/eqoa/src/pregame/setup/netsetup.rs
 +++ b/crates/eqoa/src/pregame/setup/netsetup.rs
 @@ -19,8 +19,8 @@
@@ -234,7 +234,7 @@ index 99b8cbe1..dfd078bb 100644
 +/// shown. EQOAEmu's is the patch name, which `net::addr::internal` sends to
 +/// its server as its guide does.
 +const PRESET: &str = "Preset";
-+const PRESETS: [(&str, &str); 3] = [("Sandstorm", "eqoa.live"), ("eqoaclassic.com", "eqoaclassic.com"), ("EQOAEmu", "patch.everquestonlineadventures.com")];
++const PRESETS: [(&str, &str); 3] = [("EQOA Classic", "eqoaclassic.com"), ("Sandstorm", "eqoa.live"), ("EQOAEmu", "patch.everquestonlineadventures.com")];
 +const CUSTOM: &str = "Custom";
 +
 +/// The preset `address` is, if one.
@@ -244,7 +244,7 @@ index 99b8cbe1..dfd078bb 100644
  
  /// The longest address the edit box takes (the terminator counts).
  const MAX_LEN: usize = 64;
-@@ -162,10 +171,21 @@ impl NetSetup {
+@@ -163,10 +172,21 @@ impl NetSetup {
                      cues.push(9);
                  }
              }
@@ -268,9 +268,9 @@ index 99b8cbe1..dfd078bb 100644
              }
              13 | key::CROSS => {
                  cues.push(15);
-@@ -204,7 +224,10 @@ impl NetSetup {
-         self.window.draw_frame(vui, r, vx, 1, vw, 1, 64);
+@@ -207,7 +227,10 @@ impl NetSetup {
          self.window.text_box(vui, r, &wide(shown), vx, 1, vw, 1, UI_COLORS[0], 2);
+         drop(keep);
          self.window.text_box(vui, r, &wide(HINT), 40, 2, width - 80, 1, UI_COLORS[2], 0);
 -        self.window.text_box(vui, r, &wide(PRESET), 40, 3, width - 80, 1, c, 0);
 +        let preset = preset_of(&self.address).map_or(CUSTOM, |i| PRESETS[i].0);
@@ -280,7 +280,7 @@ index 99b8cbe1..dfd078bb 100644
          let w = |id: i32| vui.words.get(id, vui.language).to_string();
          let legend = wide(&format!("|x {}   |t {}", w(212), w(750)));
          self.window.text(vui, r, &legend, 40, LEGEND, UI_COLORS[0], 0);
-@@ -238,9 +261,10 @@ impl NetSetup {
+@@ -241,9 +264,10 @@ impl NetSetup {
                  self.sel = 0;
                  vec![key::CROSS]
              }
@@ -292,7 +292,7 @@ index 99b8cbe1..dfd078bb 100644
              }
              Some(SELECT) => vec![key::CROSS],
              Some(BACK) => vec![key::TRIANGLE],
-@@ -337,38 +361,30 @@ mod tests {
+@@ -340,38 +364,30 @@ mod tests {
      }
  
      /// The preset row keeps eqoaclassic.com and closes the page (`Kept`),
@@ -335,11 +335,11 @@ index 99b8cbe1..dfd078bb 100644
 +        n.open(&v, &r, Some("192.0.2.1"));
 +        n.key(&v, &mut r, key::DOWN, 0, &mut cues);
 +        n.key(&v, &mut r, key::RIGHT, 0, &mut cues);
-+        assert_eq!(n.address, "eqoa.live");
-+        n.key(&v, &mut r, key::RIGHT, 0, &mut cues);
 +        assert_eq!(n.address, "eqoaclassic.com");
-+        n.key(&v, &mut r, key::LEFT, 0, &mut cues);
++        n.key(&v, &mut r, key::RIGHT, 0, &mut cues);
 +        assert_eq!(n.address, "eqoa.live");
++        n.key(&v, &mut r, key::LEFT, 0, &mut cues);
++        assert_eq!(n.address, "eqoaclassic.com");
 +        n.key(&v, &mut r, key::LEFT, 0, &mut cues);
 +        assert_eq!(n.key(&v, &mut r, key::CROSS, 0, &mut cues), NetUp::Kept(Some("patch.everquestonlineadventures.com".into())));
          let (mut n, v, mut r) = page();
@@ -351,19 +351,30 @@ index 99b8cbe1..dfd078bb 100644
  
      /// Up and down move between the address and the preset, the ends
 diff --git a/crates/eqoa/src/settings.rs b/crates/eqoa/src/settings.rs
-index c36aabe6..82b6bffb 100644
+index 0a1e1c8..19fdb5e 100644
 --- a/crates/eqoa/src/settings.rs
 +++ b/crates/eqoa/src/settings.rs
-@@ -676,7 +676,7 @@ pub fn foliage_distance_drawn(c: &ClientOptions) -> u16 {
-     c.foliage_distance.clamp(vi::flora::DISTANCE_RETAIL, foliage_distance_most())
- }
- 
--pub const DEFAULT_SERVER: &str = "eqoaclassic.com";
-+pub const DEFAULT_SERVER: &str = "eqoa.live";
- 
- /// The server the title's Network Setup keeps (`server.opt`: the address
- /// alone, a host name or IPv4 address), if one was set; a blank one kept is
-@@ -699,6 +699,18 @@ pub fn set_server(s: &str) -> Result<(), String> {
+@@ -864,8 +864,8 @@ pub mod transfer {
+     /// (a phone never gets a gaming PC's shadows, nor a card that cannot
+     /// trace rays another's Ray Tracing). Display is the window's, not
+     /// client.opt's; Texture Folder and Rebuild Pack Cache keep nothing.
+-    pub const GRAPHICS_KEYS: [&str; 54] = [
+-        "lod", "brightness", "max_brightness", "saturation", "frame_rate", "show_fps", "vsync", "texture_filtering", "edge_smoothing", "fov",
++    pub const GRAPHICS_KEYS: [&str; 55] = [
++        "lod", "brightness", "max_brightness", "saturation", "frame_rate", "show_fps", "vsync", "texture_filtering", "edge_smoothing", "fov", "crt",
+         "fog", "world_distance", "mipmaps", "flora", "environment", "ground_fog", "art", "improved_water", "character_reflections", "improved_sky", "weather",
+         "terrain_blending", "procedural_grass", "wet_surfaces", "advanced_weather",
+         "foliage_density", "foliage_reacts", "foliage_distance",
+@@ -899,7 +899,7 @@ pub mod transfer {
+         pub(crate) fn with_graphics(self, d: ClientOptions) -> ClientOptions {
+             ClientOptions {
+                 lod: d.lod, brightness: d.brightness, max_brightness: d.max_brightness, saturation: d.saturation, frame_rate: d.frame_rate, show_fps: d.show_fps, vsync: d.vsync,
+-                texture_filtering: d.texture_filtering, edge_smoothing: d.edge_smoothing, fov: d.fov,
++                texture_filtering: d.texture_filtering, edge_smoothing: d.edge_smoothing, fov: d.fov, crt: d.crt,
+                 fog: d.fog, world_distance: d.world_distance, mipmaps: d.mipmaps, flora: d.flora, environment: d.environment, ps2_fog: d.ps2_fog, art: d.art, improved_water: d.improved_water, character_reflections: d.character_reflections, improved_sky: d.improved_sky, weather: d.weather,
+                 terrain_blending: d.terrain_blending, procedural_grass: d.procedural_grass, wet_surfaces: d.wet_surfaces, advanced_weather: d.advanced_weather,
+                 foliage_density: d.foliage_density, foliage_reacts: d.foliage_reacts, foliage_distance: d.foliage_distance,
+@@ -1201,6 +1201,18 @@ pub fn set_server(s: &str) -> Result<(), String> {
      store::write(SERVER_FILE, s.trim().as_bytes())
  }
  
@@ -382,7 +393,7 @@ index c36aabe6..82b6bffb 100644
  // ---- the client's own: the disc image, as the player picked it (natively) --------
  
  const DISC_FILE: &str = "disc.opt";
-@@ -1651,6 +1663,10 @@ pub struct ClientOptions {
+@@ -2451,6 +2463,10 @@ pub struct ClientOptions {
      /// shadows that move with the time of day (`render::sunshadow`); off, the
      /// sun lights through everything, as the PS2's. Off by default.
      pub sun_shadows: bool,
@@ -393,17 +404,17 @@ index c36aabe6..82b6bffb 100644
      /// Light Shadows (Extended > Lighting, 2026-11-09, the user's "sun
      /// shadows lets make all light sources act similar"): on, and with
      /// Dynamic Lighting on, the fires', the personal light's and the spells'
-@@ -2030,6 +2046,7 @@ impl Default for ClientOptions {
-             ps2_particles: true,
-             ambient_occlusion: false,
+@@ -2945,6 +2961,7 @@ impl Default for ClientOptions {
+             wet_surfaces: false,
+             advanced_weather: 0,
              sun_shadows: false,
 +            crt: cfg!(target_os = "android"),
              light_shadows: false,
-             shadow_distance: SHADOW_DISTANCE_GAME,
-             fov: FOV_GAME,
-@@ -2461,6 +2478,9 @@ impl ClientOptions {
-         if self.ambient_occlusion {
-             s.push_str("ambient_occlusion=on\n");
+             ray_tracing: false,
+             traced_light: 0,
+@@ -3544,6 +3561,9 @@ impl ClientOptions {
+         if self.hdr_lighting {
+             s.push_str("hdr_lighting=on\n");
          }
 +        if self.crt != cfg!(target_os = "android") {
 +            s.push_str(if self.crt { "crt=on\n" } else { "crt=off\n" });
@@ -411,20 +422,29 @@ index c36aabe6..82b6bffb 100644
          // Sun Shadows only when on
          if self.sun_shadows {
              s.push_str("sun_shadows=on\n");
-@@ -2855,6 +2875,8 @@ impl ClientOptions {
-                 ("particles", "exact") => c.ps2_particles = false,
-                 ("ambient_occlusion", "on") => c.ambient_occlusion = true,
-                 ("ambient_occlusion", "off") => c.ambient_occlusion = false,
+@@ -4098,6 +4118,8 @@ impl ClientOptions {
+                 ("material_detail", "off") => c.material_detail = false,
+                 ("hdr_lighting", "on") => c.hdr_lighting = true,
+                 ("hdr_lighting", "off") => c.hdr_lighting = false,
 +                ("crt", "on") => c.crt = true,
 +                ("crt", "off") => c.crt = false,
                  ("sun_shadows", "on") => c.sun_shadows = true,
                  ("sun_shadows", "off") => c.sun_shadows = false,
                  ("light_shadows", "on") => c.light_shadows = true,
+@@ -9359,7 +9381,7 @@ mod tests {
+         let d = ClientOptions::default();
+         let g = ClientOptions {
+             lod: !d.lod, brightness: 2, max_brightness: 80, saturation: 120, frame_rate: Some(FrameRate::Thirty), show_fps: true, vsync: !d.vsync,
+-            texture_filtering: 4, edge_smoothing: true, fov: FOV_GAME + 10,
++            texture_filtering: 4, edge_smoothing: true, fov: FOV_GAME + 10, crt: !d.crt,
+             fog: crate::fog::GAME + 2, world_distance: 200, mipmaps: false, flora: 50, environment: 50, ps2_fog: false, art: esf::Era::Y2002, improved_water: true, character_reflections: true, improved_sky: true, weather: 50,
+             foliage_density: 2, foliage_reacts: true, foliage_distance: 200,
+             dynamic_lighting: true, personal_light: false, sun_shadows: true, light_shadows: true, shadow_distance: SHADOW_DISTANCE_MAX, ambient_occlusion: true, hdr_lighting: true, material_detail: true, glow: render::finish::GlowLook::Full,
 diff --git a/crates/eqoa/src/texpack.rs b/crates/eqoa/src/texpack.rs
-index 553810eb..aefd7763 100644
+index 387b175..30c3e34 100644
 --- a/crates/eqoa/src/texpack.rs
 +++ b/crates/eqoa/src/texpack.rs
-@@ -267,7 +267,12 @@ pub fn place() -> Option<Place> {
+@@ -269,7 +269,12 @@ pub fn place() -> Option<Place> {
      {
          return Some(p.clone());
      }
@@ -439,18 +459,18 @@ index 553810eb..aefd7763 100644
      if let Some(from) = &p.moved {
          crate::say(&format!("textures: {} moved to {}, beside the program", from.display(), p.dir.display()));
 diff --git a/crates/eqoa/src/viewer.rs b/crates/eqoa/src/viewer.rs
-index 3cbe71b2..32f19563 100644
+index fe086b4..10f094f 100644
 --- a/crates/eqoa/src/viewer.rs
 +++ b/crates/eqoa/src/viewer.rs
-@@ -1533,6 +1533,7 @@ pub fn shot_with(
-     // under `$EQOA_CONFIG` for a shot)
-     renderer.curve.set(crate::settings::curve(crate::settings::client().brightness));
-     renderer.scale.set(crate::settings::client().render_scale as u32);
-+    renderer.scale.set_crt(crate::settings::client().crt);
+@@ -1649,6 +1649,7 @@ pub fn shot_with(
+     let picture = crate::settings::client();
+     renderer.curve.set(crate::settings::levels(picture.brightness, picture.max_brightness));
+     renderer.curve.set_saturation(picture.saturation);
++    renderer.scale.set_crt(picture.crt);
      render::ui::set_text_filter(crate::settings::client().text);
      render::ui::set_hud_filter(crate::settings::client().hud);
      render::set_mipmaps(crate::settings::client().mipmaps);
-@@ -1781,7 +1782,11 @@ fn touch_first() -> bool {
+@@ -2095,7 +2096,11 @@ pub(crate) fn touch_first() -> bool {
      if crate::web::touch_first() {
          return true;
      }
@@ -463,24 +483,25 @@ index 3cbe71b2..32f19563 100644
  }
  
  /// A key as the keyboard's dispatch takes it (`App::keyboard`): what it reads
-@@ -4367,6 +4372,7 @@ impl App {
-         render::ui::set_hud_filter(crate::settings::client().hud);
-         render::set_mipmaps(crate::settings::client().mipmaps);
-         g.renderer.scale.set(crate::settings::client().render_scale as u32);
+@@ -6062,6 +6067,7 @@ impl App {
+         // Texture Filtering and HDR Lighting the world's (a window's 3D's
+         // here); Edge Smoothing and Glow only over a world's scene
+         image_finish(&mut g.renderer, false);
 +        g.renderer.scale.set_crt(crate::settings::client().crt);
          let f = g.renderer.scale.targets(&g.device, &target, &g.depth, size);
          // the frame cleared black (`SetClearColor(0, 0, 0, 1)`), with CLIENT's
          // loading screen's gears in its corner while it is up
-@@ -7494,6 +7500,7 @@ impl App {
+@@ -9867,6 +9873,8 @@ impl App {
+                 // its Texture Pack Memory: a pack's budget from the next
                  // texture made (`render::packmem`)
                  render::set_pack_memory(u64::from(crate::settings::client().pack_memory));
-                 g.renderer.scale.set(crate::settings::client().render_scale as u32);
++                // RG477M: the options' CRT, laid over the frame in `resolve`
 +                g.renderer.scale.set_crt(crate::settings::client().crt);
-                 let f = g.renderer.scale.targets(&g.device, &target, &g.depth, (g.config.width, g.config.height));
-                 // the ground fog a PS2 frame keeps reads the frame: a target
-                 // that cannot be copied (a page's canvas) draws the scene in
+                 let size = (g.config.width, g.config.height);
+                 let f = match &rig {
+                     // two eyes: into textures of their own, laid over the target
 diff --git a/crates/net/src/addr.rs b/crates/net/src/addr.rs
-index 4cf0db4a..20aafa87 100644
+index 4cf0db4..20aafa8 100644
 --- a/crates/net/src/addr.rs
 +++ b/crates/net/src/addr.rs
 @@ -24,9 +24,18 @@ pub fn pick(addrs: impl IntoIterator<Item = SocketAddr>) -> Option<SocketAddr> {
@@ -504,7 +525,7 @@ index 4cf0db4a..20aafa87 100644
  
  /// How a session reaches IPv4 addresses from an IPv6 address alone: the
 diff --git a/crates/render/src/scale.rs b/crates/render/src/scale.rs
-index 51a1e83d..8c8f4d5a 100644
+index b748687..25193da 100644
 --- a/crates/render/src/scale.rs
 +++ b/crates/render/src/scale.rs
 @@ -55,6 +55,8 @@ pub struct Scale {
@@ -597,7 +618,7 @@ index 51a1e83d..8c8f4d5a 100644
  }
  
 diff --git a/crates/render/src/scale.wgsl b/crates/render/src/scale.wgsl
-index 3f3a5411..76ca20c8 100644
+index 3f3a541..76ca20c 100644
 --- a/crates/render/src/scale.wgsl
 +++ b/crates/render/src/scale.wgsl
 @@ -5,7 +5,7 @@

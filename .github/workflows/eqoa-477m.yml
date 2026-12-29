@@ -9,7 +9,7 @@ on:
     inputs:
       ref:
         description: Upstream commit
-        default: 4b250dfc9a85b072def8ecf1d4ba26f5a6c88ee3
+        default: ce9eb9e2abd1f624f594f1419fa058a69b4ff842
   push:
     paths:
       - 'ports/eqoa/**'
@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 env:
-  UPSTREAM_REF: ${{ inputs.ref || '4b250dfc9a85b072def8ecf1d4ba26f5a6c88ee3' }}
+  UPSTREAM_REF: ${{ inputs.ref || 'ce9eb9e2abd1f624f594f1419fa058a69b4ff842' }}
   RUST_TOOLCHAIN: 1.99.1
   ANDROID_NDK_VERSION: 30.0.16248370
   ANDROID_BUILD_TOOLS: 37.0.0
